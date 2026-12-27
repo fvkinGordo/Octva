@@ -27,6 +27,10 @@ interface AppUiHost {
     @Composable
     fun downloadedIds(): Set<String>
 
+    /** Video ids of the tracks the account has liked, for the star on their rows. */
+    @Composable
+    fun likedIds(): Set<String> = emptySet()
+
     /**
      * A release's motion cover, for Home's Top Picks — the same lookup the
      * album page makes. Null is the normal answer, and the only one where the

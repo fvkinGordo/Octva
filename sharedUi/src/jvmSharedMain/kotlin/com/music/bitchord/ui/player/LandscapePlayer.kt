@@ -467,6 +467,7 @@ internal fun LandscapeCredits(
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     modifier: Modifier = Modifier,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
+    onHoldLike: (() -> Unit)? = null,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         SlidingSongInfo(
@@ -523,6 +524,7 @@ internal fun LandscapeCredits(
                     haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                     showDisc = false,
                     iconSize = iconSize,
+                    onLongClick = onHoldLike,
                 )
                 Spacer(Modifier.width(8.dp))
             }

@@ -888,6 +888,7 @@ fun NowPlayingScreen(
     accountName: String?,
     likeStatus: LikeStatus,
     onToggleLike: () -> Unit,
+    onHoldLike: (() -> Unit)? = null,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -2606,6 +2607,7 @@ fun NowPlayingScreen(
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
                                     iconSize = 25.dp,
+                                    onHoldLike = onHoldLike,
                                 )
                             },
                             lyricStrip = if (syncedLyricsEnabled && !hideLyricsPreview) {
@@ -4330,6 +4332,7 @@ fun NowPlayingScreen(
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                         showDisc = false,
                                         iconSize = 25.dp,
+                                        onLongClick = onHoldLike,
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }

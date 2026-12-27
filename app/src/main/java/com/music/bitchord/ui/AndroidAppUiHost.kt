@@ -2,8 +2,11 @@ package com.music.bitchord.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.AppleCatalogue
+import com.music.bitchord.data.LikeState
+import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.CanvasArtwork
@@ -21,6 +24,14 @@ object AndroidAppUiHost : AppUiHost {
     override fun downloadedIds(): Set<String> {
         val saved by Downloads.saved.collectAsStateWithLifecycle()
         return saved.keys
+    }
+
+    @Composable
+    override fun likedIds(): Set<String> {
+        val ratings by LikeState.overrides.collectAsStateWithLifecycle()
+        return remember(ratings) {
+            ratings.filterValues { it == LikeStatus.LIKE }.keys
+        }
     }
 
     override suspend fun releaseMotion(album: String, artist: String): CanvasArtwork? {

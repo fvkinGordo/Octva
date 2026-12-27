@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
@@ -313,6 +314,11 @@ fun SongRow(
      * kind of thing that reads as pasted on.
      */
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
+    /**
+     * What the star on a liked row is tinted, or null to leave liked rows
+     * unmarked (e.g. inside Liked Music itself, where every row is liked).
+     */
+    likedTint: Color? = MaterialTheme.colorScheme.primary,
     /** Whether this row is the current item in the player's queue. */
     isCurrent: Boolean = false,
     /** Distinguishes active playback from the same current item while paused. */
@@ -348,6 +354,7 @@ fun SongRow(
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
+            likedTint = likedTint,
             isCurrent = isCurrent,
             isPlaying = isPlaying,
             activeTint = activeTint,
@@ -489,6 +496,7 @@ private fun SongRowContent(
     trackNumber: Int? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
+    likedTint: Color? = MaterialTheme.colorScheme.primary,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     activeTint: Color = MaterialTheme.colorScheme.primary,
@@ -598,6 +606,9 @@ private fun SongRowContent(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        if (likedTint != null) {
+            LikedBadge(song.videoId, likedTint)
         }
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
@@ -810,6 +821,22 @@ fun DownloadedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier)
     Icon(
         Icons.Rounded.DownloadDone,
         contentDescription = stringResource(Res.string.downloaded),
+        tint = tint,
+        modifier = modifier.size(16.dp),
+    )
+}
+
+/**
+ * The star on a row whose track the account has liked, shown outside Liked Music
+ * (albums, other playlists, Search, Explore, Home). Sized and spaced like [DownloadedBadge].
+ */
+@Composable
+fun LikedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier) {
+    if (videoId !in AppUi.host.likedIds()) return
+    Spacer(Modifier.width(8.dp))
+    Icon(
+        Icons.Rounded.Star,
+        contentDescription = stringResource(Res.string.like),
         tint = tint,
         modifier = modifier.size(16.dp),
     )

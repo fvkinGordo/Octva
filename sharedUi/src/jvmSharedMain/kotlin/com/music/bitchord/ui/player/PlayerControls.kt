@@ -43,6 +43,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -697,27 +698,18 @@ internal fun TransportRow(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
-        if (isLoading) {
-            // Same footprint as the play/pause target — a smaller box here
-            // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    color = Color.White,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
-                )
-            }
-        } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = playSize,
-                touchSize = playTouch,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
-        }
+        // While the stream resolves and buffers, the play button stays in place and
+        // breathes gently rather than swapping for a spinner.
+        TransportGlyph(
+            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+            size = playSize,
+            touchSize = playTouch,
+            onClick = onPlayPause,
+            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+            playPauseMotion = playPauseMotion,
+            breathing = isLoading,
+        )
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
@@ -1214,6 +1206,7 @@ internal fun CircleGlyph(
     modifier: Modifier = Modifier,
     showDisc: Boolean = true,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val discAlpha by animateFloatAsState(
@@ -1225,9 +1218,15 @@ internal fun CircleGlyph(
         modifier = modifier
             .size(34.dp)
             .clip(CircleShape)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                onLongClick = onLongClick?.let { hold ->
+                    {
+                        haptics.play(Haptic.Expand)
+                        hold()
+                    }
+                },
             ) {
                 haptics.play(haptic)
                 onClick()
@@ -1335,14 +1334,34 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    breathing: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
         label = "transportAlpha",
     )
+    val breathDepth by animateFloatAsState(
+        targetValue = if (breathing) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "transportBreathDepth",
+    )
+    val breath = if ((breathing || breathDepth > 0f) && !reduceAnimation) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "transportBreath").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "transportBreathCycle",
+        )
+    } else {
+        null
+    }
     Box(
         modifier = Modifier
             .size(touchSize)
@@ -1365,7 +1384,7 @@ private fun TransportGlyph(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                enabled = enabled,
+                enabled = enabled && !breathing,
             ) {
                 haptics.play(haptic)
                 skipMotion?.onTap()
@@ -1392,7 +1411,15 @@ private fun TransportGlyph(
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = alpha),
-                modifier = Modifier.size(size),
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        val cycle = breath?.value
+                        val breathScale = if (cycle == null) 1f else 1f - 0.1f * breathDepth * cycle
+                        scaleX = breathScale
+                        scaleY = breathScale
+                        this.alpha = 1f - 0.5f * breathDepth * (cycle ?: 1f)
+                    },
             )
         } else {
             Icon(

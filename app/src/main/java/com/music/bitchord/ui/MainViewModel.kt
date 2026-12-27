@@ -1076,6 +1076,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** What each account playlist held when the picker last read it, so reopening it does not read them all again. */
+    private val playlistReads = HashMap<String, Pair<Long, List<Song>>>()
+    private val PLAYLIST_READ_TTL_MS = 5 * 60_000L
+
     /** Adds every distinct song in [songs] to each selected playlist, serially. */
     fun addSongsToPlaylists(
         playlists: List<UserPlaylist>,
@@ -1093,7 +1097,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             playlists.forEach { playlist ->
                 val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
                     ?.songs as? UiState.Success)?.data
-                val known = openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                val known = openSongs
+                    ?: playlistReads[playlist.playlistId]?.takeIf { System.currentTimeMillis() - it.first < PLAYLIST_READ_TTL_MS }?.second
+                    ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                        ?.also { playlistReads[playlist.playlistId] = System.currentTimeMillis() to it }
                 val knownIds = known?.mapTo(HashSet()) { it.videoId }
                 val missing = uniqueSongs.filterNot { it.videoId in knownIds.orEmpty() }
                 alreadyThereCount += uniqueSongs.size - missing.size
@@ -1101,6 +1108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
                             libraryStale = true
+                            playlistReads.remove(playlist.playlistId)
                             addedCount += chunk.size
                             chunk.forEach { song ->
                                 appendToOpenPlaylist(playlist.browseId, song, returned[song.videoId])
@@ -1120,11 +1128,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
             ?.songs as? UiState.Success)?.data
         val known = openSongs
+            ?: playlistReads[playlist.playlistId]?.takeIf { System.currentTimeMillis() - it.first < PLAYLIST_READ_TTL_MS }?.second
             ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                ?.also { playlistReads[playlist.playlistId] = System.currentTimeMillis() to it }
         if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
         return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
                 libraryStale = true
+                playlistReads.remove(playlist.playlistId)
                 // The playlist's page may be open behind the picker — it is
                 // reachable from a row's own menu on it — so the track goes
                 // into it for the same reason [addSuggestedSong] does.

@@ -161,6 +161,7 @@ import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.playingRowMatcher
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.DownloadedBadge
+import com.music.bitchord.ui.components.LikedBadge
 import com.music.bitchord.ui.components.ExplicitSongTitle
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import com.music.bitchord.ui.components.MessageState
@@ -490,6 +491,10 @@ fun DetailScreen(
     // device — the Downloads folder, one downloaded playlist — where every row
     // qualifies and the badge would be decoration rather than information.
     val downloadedTint = palette.accent.takeUnless { page.browseId.startsWith("local:") }
+    val likedTint = palette.accent.takeUnless {
+        page.browseId.removePrefix("VL") == "LM" ||
+            OfflinePlaylists.isLikedPage(page.browseId)
+    }
 
     // Animated cover art on the header, the same feature the player has.
     // Albums only: a playlist's artwork is a collage and an artist page's is a
@@ -760,6 +765,7 @@ fun DetailScreen(
                                                 onClick = { onSongClick(top, top.indexOf(song)) },
                                                 onLongPress = { onSongLongPress(song) },
                                                 downloadedTint = downloadedTint,
+                                                likedTint = likedTint,
                                                 isCurrent = isCurrentRow(song),
                                                 isPlaying = isCurrentRow(song) && isPlaying,
                                             )
@@ -803,6 +809,7 @@ fun DetailScreen(
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                             subtitleColor = palette.onBackgroundVariant,
                             downloadedTint = downloadedTint,
+                            likedTint = likedTint,
                             isCurrent = isCurrent,
                             isPlaying = isCurrent && isPlaying,
                             activeTint = palette.accent,
@@ -839,6 +846,7 @@ fun DetailScreen(
                         onLongPress = { onSongLongPress(song) },
                         onAdd = { onAddSuggested(song) },
                         downloadedTint = downloadedTint,
+                        likedTint = likedTint,
                         isCurrent = isSuggestedCurrent(song),
                         isPlaying = isSuggestedCurrent(song) && isPlaying,
                     )
@@ -872,7 +880,15 @@ fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         flingBehavior = rememberSnapFlingBehavior(lazyListState = carouselState),
                     ) {
-                        items(displayItems) { item ->
+                        // Keyed on id plus position so carousels keep scroll state across updates.
+                        items(
+                            count = displayItems.size,
+                            key = { i ->
+                                val it = displayItems[i]
+                                "${it.browseId ?: it.videoId ?: it.title}:$i"
+                            },
+                        ) { i ->
+                            val item = displayItems[i]
                             SectionCard(
                                 item = item,
                                 palette = palette,
@@ -2074,6 +2090,7 @@ private fun CompactSongRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     downloadedTint: Color? = null,
+    likedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
@@ -2112,6 +2129,9 @@ private fun CompactSongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (likedTint != null) {
+            LikedBadge(song.videoId, likedTint)
+        }
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
         }
@@ -2134,6 +2154,7 @@ private fun SuggestedSongRow(
     onLongPress: () -> Unit,
     onAdd: () -> Unit,
     downloadedTint: Color? = null,
+    likedTint: Color? = null,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
@@ -2176,6 +2197,9 @@ private fun SuggestedSongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (likedTint != null) {
+            LikedBadge(song.videoId, likedTint)
         }
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
