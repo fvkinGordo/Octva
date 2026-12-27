@@ -56,6 +56,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * Tidal sign-in alert: starts OAuth Device Flow automatically, shows the 5-letter user code
@@ -97,8 +98,16 @@ fun TidalLoginAlert(
         while (isActive && System.currentTimeMillis() < deadline) {
             delay(intervalMs)
             val result = withContext(Dispatchers.IO) {
-                runCatching { TidalAuth.pollDevice(started.deviceCode) }
-                    .getOrElse { TidalDevicePoll.Failed(it.message ?: "Error de red") }
+                try {
+                    TidalAuth.pollDevice(started.deviceCode)
+                } catch (_: IOException) {
+                    // Android / Samsung One UI often suspends DNS & sockets while the user
+                    // switches to the browser to approve the code; treat transient network
+                    // errors as Pending so polling resumes seamlessly on return.
+                    TidalDevicePoll.Pending
+                } catch (e: Exception) {
+                    TidalDevicePoll.Failed(e.message ?: "Error de red")
+                }
             }
             when (result) {
                 is TidalDevicePoll.Ok -> {
@@ -118,7 +127,10 @@ fun TidalLoginAlert(
                     onSignedIn()
                     return@LaunchedEffect
                 }
-                TidalDevicePoll.Pending -> Unit
+                TidalDevicePoll.Pending -> {
+                    error = null
+                    status = context.getString(R.string.paid_tidal_waiting_approval)
+                }
                 TidalDevicePoll.SlowDown -> intervalMs += 2000L
                 TidalDevicePoll.Expired, TidalDevicePoll.Denied -> {
                     status = null
