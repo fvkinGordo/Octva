@@ -7759,7 +7759,7 @@ class PlaybackService : MediaLibraryService() {
      * the addon gets the rest of the wait — it is the only replacement left.
      */
     private suspend fun resolveMusicOnly(video: Song): Song? {
-        val hasAddons = SourceRegistry.activeForPlayback().any { it.kind == SourceKind.ADDON }
+        val hasAddons = SourceRegistry.activeForPlayback().any { it.kind.isPremiumOrAddon }
         if (!hasAddons) {
             return runCatching { YtMusicRepository.resolveAudio(video) }.getOrNull()
         }

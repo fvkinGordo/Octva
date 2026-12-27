@@ -35,7 +35,7 @@ import java.util.Locale
  */
 class AddonSource(
     override val config: SourceConfig,
-) : MusicSource, SourceRegistry.ConfigBacked {
+) : CatalogSearchableSource, SourceRegistry.ConfigBacked {
 
     override val configId: String get() = config.id
     override val kind: SourceKind get() = config.kind
@@ -317,7 +317,7 @@ class AddonSource(
      * to an addon and the upgrade passes still welcome whichever mix the
      * addon thinks best.
      */
-    suspend fun stream(trackId: String, request: StreamRequest, stereoOnly: Boolean): SourceStream? =
+    override suspend fun stream(trackId: String, request: StreamRequest, stereoOnly: Boolean): SourceStream? =
         withContext(Dispatchers.IO) {
             if (!admitted("a stream")) return@withContext null
             val tier = request.tier

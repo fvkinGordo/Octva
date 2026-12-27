@@ -160,3 +160,12 @@ interface MusicSource {
      */
     suspend fun stream(trackId: String, request: StreamRequest): SourceStream?
 }
+
+/**
+ * A [MusicSource] that supports direct catalogue search and explicit stereo-only stream requests
+ * (used for video replacement, direct source streaming, and Atmos fallbacks). Implemented by
+ * [AddonSource] as well as native paid services (Tidal, Qobuz, Deezer).
+ */
+interface CatalogSearchableSource : MusicSource {
+    suspend fun stream(trackId: String, request: StreamRequest, stereoOnly: Boolean): SourceStream?
+}

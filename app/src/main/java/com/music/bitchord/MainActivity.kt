@@ -711,6 +711,9 @@ private fun BitChordApp(
     // and the mini player, like every other alert in the app.
     var editingSource by remember { mutableStateOf<SourceConfig?>(null) }
     var editingSourceProxy by remember { mutableStateOf<SourceConfig?>(null) }
+    var paidLoginKind by remember { mutableStateOf<SourceKind?>(null) }
+    var paidManageKind by remember { mutableStateOf<SourceKind?>(null) }
+    var paidWebLoginKind by remember { mutableStateOf<SourceKind?>(null) }
     var showProxyEditor by remember { mutableStateOf(false) }
     var choosingSourceQuality by remember { mutableStateOf<SourceConfig?>(null) }
     var confirmJioSaavn by remember { mutableStateOf(false) }
@@ -3300,6 +3303,8 @@ private fun BitChordApp(
                                     onEditWebDav = { showWebDavEditor = true },
                                     onEditSmb = { showSmbEditor = true },
                                     onConfirmJioSaavn = { confirmJioSaavn = true },
+                                    onOpenPaidLogin = { paidLoginKind = it },
+                                    onManagePaidAccount = { paidManageKind = it },
                                 )
                             } else if (pageRoute == AppRoute.Downloads) {
                                 DownloadManagerPage(
@@ -6307,6 +6312,43 @@ private fun BitChordApp(
                 config = config,
                 onDismiss = { editingSourceProxy = null },
                 onSaved = { editingSourceProxy = null },
+            )
+        }
+
+        paidLoginKind?.let { kind ->
+            when (kind) {
+                SourceKind.TIDAL -> com.music.bitchord.ui.components.TidalLoginAlert(
+                    hazeState = hazeState,
+                    onSignedIn = { paidLoginKind = null },
+                    onDismiss = { paidLoginKind = null },
+                )
+                SourceKind.QOBUZ, SourceKind.DEEZER -> com.music.bitchord.ui.components.TokenOrWebLoginAlert(
+                    hazeState = hazeState,
+                    kind = kind,
+                    onOpenWebLogin = {
+                        paidLoginKind = null
+                        paidWebLoginKind = kind
+                    },
+                    onSignedIn = { paidLoginKind = null },
+                    onDismiss = { paidLoginKind = null },
+                )
+                else -> paidLoginKind = null
+            }
+        }
+
+        paidManageKind?.let { kind ->
+            com.music.bitchord.ui.components.PaidAccountManageAlert(
+                hazeState = hazeState,
+                kind = kind,
+                onDismiss = { paidManageKind = null },
+            )
+        }
+
+        paidWebLoginKind?.let { kind ->
+            com.music.bitchord.ui.screens.PaidServiceWebLoginScreen(
+                kind = kind,
+                onSignedIn = { paidWebLoginKind = null },
+                onClose = { paidWebLoginKind = null },
             )
         }
 

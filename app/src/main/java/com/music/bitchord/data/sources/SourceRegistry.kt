@@ -17,6 +17,10 @@ import com.music.bitchord.data.sources.addon.AddonAuth
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonException
 import com.music.bitchord.data.sources.addon.AddonQualityOption
+import com.music.bitchord.data.sources.paid.PaidAccountStore
+import com.music.bitchord.data.sources.paid.deezer.DeezerSource
+import com.music.bitchord.data.sources.paid.qobuz.QobuzSource
+import com.music.bitchord.data.sources.paid.tidal.TidalSource
 import com.music.bitchord.data.sources.addon.AddonUrlCodec
 import com.music.bitchord.data.sources.addon.DetectedFormat
 import com.music.bitchord.data.sources.addon.SourceFormats
@@ -119,7 +123,8 @@ data class SourceConfig(
 
     /** Whether this has enough filled in to be worth contacting at all. */
     val isComplete: Boolean
-        get() = !kind.needsServer || baseUrl.isNotBlank()
+        get() = (!kind.needsServer || baseUrl.isNotBlank()) &&
+            (!kind.isPaidService || PaidAccountStore.isSignedIn(kind))
 }
 
 /**
@@ -274,7 +279,7 @@ object SourceRegistry {
      */
     fun addonsLeftOutOfDownloads(): List<Pair<SourceConfig, DownloadExclusion>> =
         enabledConfigs(configs.value)
-            .filter { it.kind == SourceKind.ADDON }
+            .filter { it.kind.isPremiumOrAddon }
             .mapNotNull { config ->
                 when {
                     !config.allowDownloads -> config to DownloadExclusion.DOWNLOADS_NOT_ALLOWED
@@ -616,6 +621,9 @@ object SourceRegistry {
 
     private fun build(config: SourceConfig): MusicSource = when (config.kind) {
         SourceKind.ADDON -> AddonSource(config)
+        SourceKind.TIDAL -> TidalSource(config)
+        SourceKind.QOBUZ -> QobuzSource(config)
+        SourceKind.DEEZER -> DeezerSource(config)
         // Same protocol, same implementation — the kinds differ only in rank.
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MODULE -> ModuleSource(config)

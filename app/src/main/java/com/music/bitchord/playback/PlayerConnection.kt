@@ -825,7 +825,7 @@ private fun Song.matchQuery(): String = buildString {
  * Empty for every other source.
  */
 private fun Song.pickedMixQuery(configId: String): String {
-    if (SourceRegistry.config(configId)?.kind != SourceKind.ADDON) return ""
+    if (SourceRegistry.config(configId)?.kind?.isPremiumOrAddon != true) return ""
     return "&${SourceResolver.MIX_PARAM}=${SourceResolver.mixOf(sourceQuality)}"
 }
 
