@@ -381,6 +381,13 @@ object LanConnect {
         _enabled.value = true
         scope.launch {
             val started = listOf(ConnectProtocol.DEFAULT_PORT, 0).firstNotNullOfOrNull { candidate ->
+                // Ktor CIO binds asynchronously inside its accept coroutine after `start(wait = false)`,
+                // so a busy fixed port (e.g. another BitChord install running on the same phone) escapes
+                // `runCatching` and crashes the process. Probe the port synchronously first.
+                if (candidate != 0 && !isPortAvailable(candidate)) {
+                    Log.w(TAG, "port $candidate already in use, falling back to ephemeral port")
+                    return@firstNotNullOfOrNull null
+                }
                 runCatching {
                     embeddedServer(CIO, port = candidate, host = "0.0.0.0") {
                         install(WebSockets) {
@@ -409,6 +416,15 @@ object LanConnect {
             withContext(Dispatchers.Main) { registerNsd() }
         }
     }
+
+    private fun isPortAvailable(port: Int): Boolean =
+        runCatching {
+            java.net.ServerSocket().use { socket ->
+                socket.reuseAddress = true
+                socket.bind(java.net.InetSocketAddress("0.0.0.0", port))
+            }
+            true
+        }.getOrDefault(false)
 
     private fun stop() {
         _enabled.value = false
