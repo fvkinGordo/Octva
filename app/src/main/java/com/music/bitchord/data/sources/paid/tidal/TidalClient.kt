@@ -386,7 +386,8 @@ internal class TidalClient {
         if (rep.mediaUrls.isEmpty()) return null
         val (ext, mime) = when (codec) {
             "flac" -> "flac" to "audio/flac"
-            "eac3" -> "eac3" to "audio/eac3"
+            // Keep E-AC-3 JOC (Dolby Atmos) inside fMP4 so ExoPlayer reads known duration
+            // from `moov`/`mvhd` immediately and decodes Atmos via `c2.dolby.eac3.decoder`.
             else -> "m4a" to "audio/mp4"
         }
         val tempFile = GrowingFileStream.createTempFile(ext)
@@ -394,7 +395,6 @@ internal class TidalClient {
         provider.startProducer { stream ->
             when (codec) {
                 "flac" -> produceFlac(rep, tempFile, stream)
-                "eac3" -> produceEac3(rep, tempFile, stream)
                 else -> produceFmp4(rep, tempFile, stream)
             }
         }
@@ -477,7 +477,8 @@ internal class TidalClient {
     }
 
     private fun produceFmp4(rep: TidalDash.Representation, target: java.io.File, stream: GrowingFileStream) {
-        val init = rep.initUrl?.let { fetchBytes(it, 16L * 1024 * 1024) } ?: ByteArray(0)
+        val rawInit = rep.initUrl?.let { fetchBytes(it, 16L * 1024 * 1024) } ?: ByteArray(0)
+        val init = NativeAudio.withMp4Duration(rawInit, rep.durationMs)
         val layouts = probeAll(rep.mediaUrls)
         var written = 0L
         FileOutputStream(target).use { out ->

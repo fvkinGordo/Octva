@@ -110,6 +110,42 @@ internal object NativeAudio {
         return out
     }
 
+    /**
+     * Patches `mvhd.duration` inside an fMP4 `init` segment when it is 0 and [durationMs] is
+     * known from the DASH MPD, so ExoPlayer's `FragmentedMp4Extractor` reports a known duration
+     * immediately on progressive playback (needed by BitChord's `QualityUpgrade` audition).
+     */
+    fun withMp4Duration(init: ByteArray, durationMs: Long?): ByteArray {
+        if (durationMs == null || durationMs <= 0L || init.isEmpty()) return init
+        val mvhd = findBox(init, 0, init.size, "mvhd") ?: return init
+        val start = mvhd.first
+        val end = mvhd.second
+        if (start + 20 > end) return init
+        val version = init[start].toInt() and 0xff
+        val out = init.copyOf()
+        if (version == 0 && start + 20 <= end) {
+            val timescale = readU32(out, start + 12)
+            val existing = readU32(out, start + 16)
+            if (timescale > 0L && existing == 0L) {
+                val ticks = ((durationMs * timescale) / 1000L).coerceIn(1L, 0xFFFFFFFFL)
+                out[start + 16] = ((ticks ushr 24) and 0xff).toByte()
+                out[start + 17] = ((ticks ushr 16) and 0xff).toByte()
+                out[start + 18] = ((ticks ushr 8) and 0xff).toByte()
+                out[start + 19] = (ticks and 0xff).toByte()
+            }
+        } else if (version == 1 && start + 32 <= end) {
+            val timescale = readU32(out, start + 20)
+            val existing = readU64(out, start + 24)
+            if (timescale > 0L && existing == 0L) {
+                val ticks = ((durationMs * timescale) / 1000L).coerceAtLeast(1L)
+                for (i in 0 until 8) {
+                    out[start + 24 + i] = ((ticks ushr (8 * (7 - i))) and 0xff).toByte()
+                }
+            }
+        }
+        return out
+    }
+
     fun flacBitDepth(header: ByteArray): Int? {
         if (header.size < 26 || sniff(header) != "flac") return null
         val b12 = header[20].toInt() and 0xff
