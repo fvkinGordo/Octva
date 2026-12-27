@@ -6315,41 +6315,38 @@ private fun BitChordApp(
             )
         }
 
-        paidLoginKind?.let { kind ->
-            when (kind) {
-                SourceKind.TIDAL -> com.music.bitchord.ui.components.TidalLoginAlert(
-                    hazeState = hazeState,
-                    onSignedIn = { paidLoginKind = null },
-                    onDismiss = { paidLoginKind = null },
-                )
-                SourceKind.QOBUZ, SourceKind.DEEZER -> com.music.bitchord.ui.components.TokenOrWebLoginAlert(
-                    hazeState = hazeState,
+        com.music.bitchord.ui.components.PaidServiceModalHost(
+            loginKind = paidLoginKind,
+            manageKind = paidManageKind,
+            hazeState = hazeState,
+            onOpenWebLogin = { kind ->
+                paidLoginKind = null
+                paidWebLoginKind = kind
+            },
+            onDismissLogin = { paidLoginKind = null },
+            onDismissManage = { paidManageKind = null },
+        )
+
+        var lastPaidWebLoginKind by remember { mutableStateOf<SourceKind?>(null) }
+        if (paidWebLoginKind != null) lastPaidWebLoginKind = paidWebLoginKind
+        androidx.compose.animation.AnimatedVisibility(
+            visible = paidWebLoginKind != null,
+            enter = androidx.compose.animation.slideInVertically(
+                initialOffsetY = { it / 5 },
+                animationSpec = androidx.compose.animation.core.tween(240),
+            ) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+            exit = androidx.compose.animation.slideOutVertically(
+                targetOffsetY = { it / 5 },
+                animationSpec = androidx.compose.animation.core.tween(180),
+            ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(170)),
+        ) {
+            lastPaidWebLoginKind?.let { kind ->
+                com.music.bitchord.ui.screens.PaidServiceWebLoginScreen(
                     kind = kind,
-                    onOpenWebLogin = {
-                        paidLoginKind = null
-                        paidWebLoginKind = kind
-                    },
-                    onSignedIn = { paidLoginKind = null },
-                    onDismiss = { paidLoginKind = null },
+                    onSignedIn = { paidWebLoginKind = null },
+                    onClose = { paidWebLoginKind = null },
                 )
-                else -> paidLoginKind = null
             }
-        }
-
-        paidManageKind?.let { kind ->
-            com.music.bitchord.ui.components.PaidAccountManageAlert(
-                hazeState = hazeState,
-                kind = kind,
-                onDismiss = { paidManageKind = null },
-            )
-        }
-
-        paidWebLoginKind?.let { kind ->
-            com.music.bitchord.ui.screens.PaidServiceWebLoginScreen(
-                kind = kind,
-                onSignedIn = { paidWebLoginKind = null },
-                onClose = { paidWebLoginKind = null },
-            )
         }
 
         choosingSourceQuality?.let { config ->

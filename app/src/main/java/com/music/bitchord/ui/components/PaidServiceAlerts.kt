@@ -6,11 +6,24 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.SourceHealth
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
@@ -51,6 +65,8 @@ import com.music.bitchord.data.sources.paid.tidal.TidalAuth
 import com.music.bitchord.data.sources.paid.tidal.TidalDeviceLogin
 import com.music.bitchord.data.sources.paid.tidal.TidalDevicePoll
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -59,13 +75,132 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
+ * Animated host for paid streaming login & management modals (Tidal, Qobuz, Deezer).
+ * Uses a smooth iOS-style scrim fade + frosted card spring scale on both enter and exit,
+ * plus `animateContentSize` inside the card so state transitions (e.g. device code arrival)
+ * never snap abruptly.
+ */
+@Composable
+fun PaidServiceModalHost(
+    loginKind: SourceKind?,
+    manageKind: SourceKind?,
+    hazeState: HazeState,
+    onOpenWebLogin: (SourceKind) -> Unit,
+    onDismissLogin: () -> Unit,
+    onDismissManage: () -> Unit,
+) {
+    var lastLoginKind by remember { mutableStateOf<SourceKind?>(null) }
+    if (loginKind != null) lastLoginKind = loginKind
+
+    AnimatedPaidAlertFrame(
+        visible = loginKind != null,
+        hazeState = hazeState,
+        onDismiss = onDismissLogin,
+    ) {
+        when (val kind = lastLoginKind) {
+            SourceKind.TIDAL -> TidalLoginAlertContent(
+                onSignedIn = onDismissLogin,
+                onDismiss = onDismissLogin,
+            )
+            SourceKind.QOBUZ, SourceKind.DEEZER -> TokenOrWebLoginAlertContent(
+                kind = kind,
+                onOpenWebLogin = { onOpenWebLogin(kind) },
+                onSignedIn = onDismissLogin,
+                onDismiss = onDismissLogin,
+            )
+            else -> Unit
+        }
+    }
+
+    var lastManageKind by remember { mutableStateOf<SourceKind?>(null) }
+    if (manageKind != null) lastManageKind = manageKind
+
+    AnimatedPaidAlertFrame(
+        visible = manageKind != null,
+        hazeState = hazeState,
+        onDismiss = onDismissManage,
+    ) {
+        lastManageKind?.let { kind ->
+            PaidAccountManageAlertContent(
+                kind = kind,
+                onDismiss = onDismissManage,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+private fun AnimatedPaidAlertFrame(
+    visible: Boolean,
+    hazeState: HazeState,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val shape = RoundedCornerShape(ALERT_CORNER)
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)),
+        exit = fadeOut(animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(SCRIM_COLOR)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .animateEnterExit(
+                        enter = scaleIn(
+                            initialScale = 0.90f,
+                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 420f),
+                        ),
+                        exit = scaleOut(
+                            targetScale = 0.94f,
+                            animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                        ),
+                    )
+                    .width(ALERT_WIDTH)
+                    .clip(shape)
+                    .then(
+                        if (reduceDynamicBlur) {
+                            Modifier.background(MaterialTheme.colorScheme.surface)
+                        } else {
+                            Modifier.optimizedHazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                            )
+                        },
+                    )
+                    .animateContentSize(
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f),
+                    )
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = {},
+                    ),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
  * Tidal sign-in alert: starts OAuth Device Flow automatically, shows the 5-letter user code
  * with copy + open browser actions, and polls until approved. Also offers a manual refresh
  * token fallback.
  */
 @Composable
-fun TidalLoginAlert(
-    hazeState: HazeState,
+private fun ColumnScope.TidalLoginAlertContent(
     onSignedIn: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -175,13 +310,12 @@ fun TidalLoginAlert(
         }
     }
 
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 19.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 19.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
             Text(
                 text = stringResource(R.string.paid_sign_in_title, SourceKind.TIDAL.label),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
@@ -289,7 +423,6 @@ fun TidalLoginAlert(
         }
         AlertRule()
         AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onDismiss)
-    }
 }
 
 /**
@@ -297,8 +430,7 @@ fun TidalLoginAlert(
  * or lets the user paste their user_auth_token / ARL directly.
  */
 @Composable
-fun TokenOrWebLoginAlert(
-    hazeState: HazeState,
+private fun ColumnScope.TokenOrWebLoginAlertContent(
     kind: SourceKind,
     onOpenWebLogin: () -> Unit,
     onSignedIn: () -> Unit,
@@ -339,13 +471,12 @@ fun TokenOrWebLoginAlert(
         }
     }
 
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 19.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 19.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
             Text(
                 text = stringResource(R.string.paid_sign_in_title, kind.label),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
@@ -390,7 +521,6 @@ fun TokenOrWebLoginAlert(
         }
         AlertRule()
         AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onDismiss)
-    }
 }
 
 /**
@@ -398,8 +528,7 @@ fun TokenOrWebLoginAlert(
  * tests the live session, toggles `checkValidLossless`, and lets the user sign out.
  */
 @Composable
-fun PaidAccountManageAlert(
-    hazeState: HazeState,
+private fun ColumnScope.PaidAccountManageAlertContent(
     kind: SourceKind,
     onDismiss: () -> Unit,
 ) {
@@ -414,13 +543,12 @@ fun PaidAccountManageAlert(
     var testStatus by remember { mutableStateOf<String?>(null) }
     var testGood by remember { mutableStateOf(true) }
 
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 19.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 19.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
             Text(
                 text = kind.label,
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
@@ -526,5 +654,4 @@ fun PaidAccountManageAlert(
         )
         AlertRule()
         AlertAction(label = stringResource(R.string.close), emphasised = true, onClick = onDismiss)
-    }
 }
