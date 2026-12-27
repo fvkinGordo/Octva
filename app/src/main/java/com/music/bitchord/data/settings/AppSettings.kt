@@ -515,9 +515,9 @@ object AppSettings {
 
     /**
      * The "Best Part" button on the player's artwork, which skips to the part of
-     * the song listeners replay most. On unless turned off.
+     * the song listeners replay most. Optional and off by default.
      */
-    val showBestPart = MutableStateFlow(true)
+    val showBestPart = MutableStateFlow(false)
 
     /** Show the output / Listen Together pill under the player's transport. */
     val showListenTogetherButton = MutableStateFlow(false)
@@ -1227,7 +1227,7 @@ object AppSettings {
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
-        skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        skipSilence.value = false
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1274,7 +1274,7 @@ object AppSettings {
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
-        showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
+        showBestPart.value = prefs.getBoolean(KEY_BEST_PART, false)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
@@ -1629,9 +1629,9 @@ object AppSettings {
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
     }
 
-    fun setSkipSilence(value: Boolean) {
-        skipSilence.value = value
-        prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    fun setSkipSilence(@Suppress("UNUSED_PARAMETER") value: Boolean) {
+        skipSilence.value = false
+        prefs.edit().putBoolean(KEY_SKIP_SILENCE, false).apply()
     }
 
     fun setDolbyAtmos(value: Boolean) {

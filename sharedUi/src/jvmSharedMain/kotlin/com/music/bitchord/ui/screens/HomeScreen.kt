@@ -199,9 +199,12 @@ fun HomeScreen(
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
+    val rest = rememberPageRest(active = artworkMotion && feedReady)
+    val resting = remember(rest) { { rest.resting } }
     CompositionLocalProvider(
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
+        LocalArtworkResting provides resting,
     ) {
     // The loops also hold still while the feed is being scrolled — see
     // LocalArtworkScrolling for why that is asked rather than provided.
@@ -211,7 +214,7 @@ fun HomeScreen(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier,
+        modifier = modifier.wakes(rest),
     ) {
         LazyColumn(
             state = listState,
@@ -237,7 +240,7 @@ fun HomeScreen(
                     SignInBanner(
                         onSignIn = onSignIn,
                         modifier = Modifier.padding(bottom = 8.dp),
-                        motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
+                        motion = LocalArtworkMotion.current && !listState.isScrollInProgress && !rest.resting,
                     )
                 }
             }

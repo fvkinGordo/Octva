@@ -1985,6 +1985,13 @@ private val MARQUEE_GAP = 48.dp
 /** How long a line sits back at its start before the next pass — the "5 seconds" rest. */
 private const val MARQUEE_REST_MS = 5_000L
 
+/**
+ * How many times a line goes round before it stays at its start. Crawling for as
+ * long as the player was up redrew all of it on every vsync, paused included;
+ * a new song, or the player opened again, sets it off afresh.
+ */
+private const val MARQUEE_PASSES = 2
+
 /** Artist's head start is ceded to the title when both are scrolling, so they don't start as one block. */
 internal const val MARQUEE_ARTIST_STAGGER_MS = 3_000L
 
@@ -2057,7 +2064,7 @@ internal fun MarqueeText(
                 val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                 val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
                 delay(startDelayMillis)
-                while (true) {
+                repeat(MARQUEE_PASSES) {
                     offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
                     // Invisible: the trailing copy has arrived at the leading
                     // one's starting mark, so the line is already back where
@@ -2195,7 +2202,7 @@ internal fun ArtistCreditsMarquee(
                 val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                 val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
                 delay(startDelayMillis)
-                while (true) {
+                repeat(MARQUEE_PASSES) {
                     offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
                     // Invisible, for the reason the single-line version's is: the
                     // trailing copy has arrived where the leading one started.

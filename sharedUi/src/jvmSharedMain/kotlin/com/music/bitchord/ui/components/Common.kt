@@ -695,18 +695,27 @@ fun Modifier.hangIntoGutter(outset: Dp): Modifier = layout { measurable, constra
 }
 
 
+/** How far apart [awaitMotionTick]'s ticks are: thirty frames a second. */
+private const val MOTION_TICK_MS = 33L
+
 /**
- * The gap a decorative loop leaves after each of its frames before asking for
- * the next: 25ms lands the next frame on the vsync a thirtieth of a second on,
- * at 60, 90 and 120Hz alike.
+ * Waits for the next tick a decorative loop may draw on. Call it between one
+ * `withFrameNanos` and the next.
  *
  * Every frame of anything inside the page is a frame of the whole page — the
  * glass bars sample it live, so they record it again and re-run their blur —
  * and asked for on every vsync, a 14dp glyph alone kept a 120Hz phone
  * redrawing the screen without pause until it ran hot and throttled. Nothing
  * that only decorates needs more than thirty.
+ *
+ * The ticks are the clock's own, the same for every loop, rather than a gap
+ * each leaves after its last frame: loops counting their own gaps fall on
+ * different vsyncs, and a few of them between them were back to filling every one.
  */
-const val MOTION_FRAME_GAP_MS = 25L
+suspend fun awaitMotionTick() {
+    val now = System.nanoTime() / 1_000_000L
+    delay(MOTION_TICK_MS - now.mod(MOTION_TICK_MS))
+}
 
 /**
  * Whether the playing bars may move. Off while the row they sit in isn't
@@ -752,7 +761,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
                 if (last != Long.MIN_VALUE) elapsedNanos.longValue += now - last
                 last = now
             }
-            delay(MOTION_FRAME_GAP_MS)
+            awaitMotionTick()
         }
     }
     // The plate is a fixed square so only the bars move, never the box around them.
