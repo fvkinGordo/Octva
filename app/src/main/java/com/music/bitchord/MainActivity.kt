@@ -4593,40 +4593,31 @@ private fun BitChordApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         QueueActionNoticeHost(queueNotice)
-                        val imeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
-                        AnimatedVisibility(
-                            visible = player.song != null && !(isSearching && imeVisible),
-                            enter = fadeIn(tween(160)),
-                            exit = fadeOut(tween(120)),
-                        ) {
-                            player.song?.let { song ->
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    MiniPlayer(
-                                        song = song,
-                                        isPlaying = player.isPlaying,
-                                        isLoading = playPauseBusy,
-                                        animationsActive = !showNowPlaying,
-                                        hazeState = hazeState,
-                                        onPlayPause = {
-                                            togglePlayPause()
-                                        },
-                                        onNext = { controller?.seekToNextMediaItem() },
-                                        onPrevious = { controller?.seekToPrevious() },
-                                        onExpand = if (reducePlayerMotion) {
-                                            { showNowPlaying = true }
-                                        } else {
-                                            playerSheetMotion::open
-                                        },
-                                        controlsLocked = controlsLocked,
-                                        onBlockedControl = showHostOnlyNotice,
-                                        dock = activeDock,
-                                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        autoMixArtwork = miniArtwork,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                }
-                            }
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = player.isPlaying,
+                                isLoading = playPauseBusy,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                controlsLocked = controlsLocked,
+                                onBlockedControl = showHostOnlyNotice,
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(8.dp))
                         }
                         FloatingBottomBar(
                             tabs = tabs,

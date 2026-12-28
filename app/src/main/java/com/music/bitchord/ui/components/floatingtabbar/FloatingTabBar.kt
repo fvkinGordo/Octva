@@ -58,6 +58,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -218,6 +219,7 @@ fun FloatingTabBar(
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
     contentKey: Any? = null,
     mergeStandaloneWhenExpanded: Boolean = false,
+    tabsMorphProgress: Float = 0f,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
@@ -242,7 +244,8 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
-                    animatedVisibilityScope = this@AnimatedContent
+                    animatedVisibilityScope = this@AnimatedContent,
+                    tabsMorphProgress = tabsMorphProgress,
                 )
             } else {
                 ExpandedBar(
@@ -256,7 +259,8 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
-                    animatedVisibilityScope = this@AnimatedContent
+                    animatedVisibilityScope = this@AnimatedContent,
+                    tabsMorphProgress = tabsMorphProgress,
                 )
             }
         }
@@ -426,7 +430,8 @@ private fun SharedTransitionScope.InlineBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
-    animatedVisibilityScope: AnimatedVisibilityScope
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    tabsMorphProgress: Float = 0f,
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
     val standaloneTab = scope.standaloneTab
@@ -637,7 +642,8 @@ private fun SharedTransitionScope.ExpandedBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
-    animatedVisibilityScope: AnimatedVisibilityScope
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    tabsMorphProgress: Float = 0f,
 ) {
     val standaloneTab = scope.standaloneTab.takeUnless { mergeStandalone }
     val pillTabs = scope.standaloneTab
@@ -688,7 +694,16 @@ private fun SharedTransitionScope.ExpandedBar(
                     elevations = elevations,
                     animatedVisibilityScope = animatedVisibilityScope,
                     tabBarContentModifier = tabBarContentModifier,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            if (tabsMorphProgress > 0f) {
+                                alpha = (1f - tabsMorphProgress * 1.6f).coerceIn(0f, 1f)
+                                translationX = -size.width * 0.25f * tabsMorphProgress
+                                scaleX = 1f - 0.14f * tabsMorphProgress
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                            }
+                        }
                 )
             }
 
@@ -703,6 +718,9 @@ private fun SharedTransitionScope.ExpandedBar(
                     modifier = Modifier
                         .fillMaxHeight()
                         .aspectRatio(1f)
+                        .graphicsLayer {
+                            alpha = if (tabsMorphProgress > 0.001f) 0f else 1f
+                        }
                 )
             }
         }

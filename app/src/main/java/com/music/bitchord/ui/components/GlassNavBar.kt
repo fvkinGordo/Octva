@@ -9,7 +9,6 @@
 
 package com.music.bitchord.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -17,14 +16,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,10 +34,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
@@ -193,6 +188,10 @@ fun GlassNavBar(
         SEARCH_PILL_HEIGHT
     }
 
+    LaunchedEffect(isSearching) {
+        if (isSearching) scrollConnection.expand()
+    }
+
     val searchTab = tabs.getOrNull(standaloneIndex)
 
     BoxWithConstraints(
@@ -202,209 +201,166 @@ fun GlassNavBar(
             .fillMaxWidth(),
     ) {
         val fullWidth = maxWidth
-        val fullWidthPx = with(density) { fullWidth.toPx() }
-        val tabBarAlpha = (1f - searchProgress * 1.6f).coerceIn(0f, 1f)
 
-        // Normal Liquid Glass FloatingTabBar (4-tab pill + Search circle + scroll collapse).
-        // When entering search it slides & fades away to the left while the morphing search
-        // pill eats its space from the right; on back it reverses cleanly into place.
-        if (tabBarAlpha > 0.01f) {
-            FloatingTabBar(
-                selectedTabKey = selectedIndex,
-                scrollConnection = scrollConnection,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        alpha = tabBarAlpha
-                        translationX = -fullWidthPx * 0.22f * searchProgress
-                        scaleX = 1f - 0.14f * searchProgress
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    },
-                tabBarContentModifier = glassSurface,
-                inlineAccessory = song?.let { current ->
-                    { accessoryModifier, _ ->
-                        GlassNowPlaying(
-                            song = current,
-                            isInline = true,
-                            isPlaying = isPlaying,
-                            isLoading = isLoading,
-                            animationsActive = animationsActive,
-                            contentColor = contentColor,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onExpand = onExpand,
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = onBlockedControl,
-                            dock = dock,
-                            pull = pull,
-                            modifier = accessoryModifier.then(glassSurface()),
-                            autoMixArtwork = autoMixArtwork,
-                        )
-                    }
-                },
-                expandedAccessory = song?.let { current ->
-                    { accessoryModifier, _ ->
-                        GlassNowPlaying(
-                            song = current,
-                            isInline = false,
-                            isPlaying = isPlaying,
-                            isLoading = isLoading,
-                            animationsActive = animationsActive,
-                            contentColor = contentColor,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onExpand = onExpand,
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = onBlockedControl,
-                            dock = dock,
-                            pull = pull,
-                            modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
-                            autoMixArtwork = autoMixArtwork,
-                        )
-                    }
-                },
-                colors = FloatingTabBarDefaults.colors(
-                    backgroundColor = Color.Transparent,
-                    accessoryBackgroundColor = Color.Transparent,
-                    indicatorColor = glassIndicatorColor(),
+        // Always keep FloatingTabBar mounted so GlassNowPlaying (expandedAccessory)
+        // stays completely stationary in place while only the 4-tab pill slides left.
+        FloatingTabBar(
+            selectedTabKey = selectedIndex,
+            scrollConnection = scrollConnection,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(),
+            tabBarContentModifier = glassSurface,
+            inlineAccessory = song?.let { current ->
+                { accessoryModifier, _ ->
+                    GlassNowPlaying(
+                        song = current,
+                        isInline = true,
+                        isPlaying = isPlaying,
+                        isLoading = isLoading,
+                        animationsActive = animationsActive,
+                        contentColor = contentColor,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onExpand = onExpand,
+                        controlsLocked = controlsLocked,
+                        onBlockedControl = onBlockedControl,
+                        dock = dock,
+                        pull = pull,
+                        modifier = accessoryModifier.then(glassSurface()),
+                        autoMixArtwork = autoMixArtwork,
+                    )
+                }
+            },
+            expandedAccessory = song?.let { current ->
+                { accessoryModifier, _ ->
+                    GlassNowPlaying(
+                        song = current,
+                        isInline = false,
+                        isPlaying = isPlaying,
+                        isLoading = isLoading,
+                        animationsActive = animationsActive,
+                        contentColor = contentColor,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onExpand = onExpand,
+                        controlsLocked = controlsLocked,
+                        onBlockedControl = onBlockedControl,
+                        dock = dock,
+                        pull = pull,
+                        modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
+                        autoMixArtwork = autoMixArtwork,
+                    )
+                }
+            },
+            colors = FloatingTabBarDefaults.colors(
+                backgroundColor = Color.Transparent,
+                accessoryBackgroundColor = Color.Transparent,
+                indicatorColor = glassIndicatorColor(),
+            ),
+            elevations = FloatingTabBarDefaults.elevations(
+                inlineElevation = 0.dp,
+                expandedElevation = 0.dp,
+            ),
+            sizes = FloatingTabBarDefaults.sizes(
+                tabBarContentPadding = PaddingValues(PILL_INSET),
+                tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
+                componentSpacing = SPLIT_BAR_SPACING,
+                inlineComponentSpacing = INLINE_SPACING,
+                inlineBarPadding = PaddingValues(
+                    start = INLINE_GUTTER - NAV_BAR_GUTTER,
+                    end = INLINE_GUTTER - NAV_BAR_GUTTER,
+                    bottom = INLINE_LIFT,
                 ),
-                elevations = FloatingTabBarDefaults.elevations(
-                    inlineElevation = 0.dp,
-                    expandedElevation = 0.dp,
-                ),
-                sizes = FloatingTabBarDefaults.sizes(
-                    tabBarContentPadding = PaddingValues(PILL_INSET),
-                    tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
-                    componentSpacing = SPLIT_BAR_SPACING,
-                    inlineComponentSpacing = INLINE_SPACING,
-                    inlineBarPadding = PaddingValues(
-                        start = INLINE_GUTTER - NAV_BAR_GUTTER,
-                        end = INLINE_GUTTER - NAV_BAR_GUTTER,
-                        bottom = INLINE_LIFT,
-                    ),
-                ),
-                contentKey = remember(selectedIndex, tabs, contentColor) {
-                    listOf(selectedIndex, tabs, contentColor)
-                },
-                mergeStandaloneWhenExpanded = false,
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val isSelected = index == selectedIndex
-                    val tint = if (isSelected) selectedColor else unselectedColor
-                    val onClick = {
-                        if (isSelected) {
-                            onActiveTabTap()
-                        } else {
-                            haptics.play(Haptic.Select)
-                        }
-                        currentOnTabSelected(index)
-                    }
-                    val icon = @Composable {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
-                    }
-                    val title = @Composable {
-                        Text(
-                            text = tab.label,
-                            style = tabLabelStyle(),
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                        )
-                    }
-                    if (index == standaloneIndex) {
-                        standaloneTab(
-                            key = index,
-                            icon = {
-                                val minExpandedPx = with(density) { 54.dp.roundToPx() }
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .onSizeChanged { size ->
-                                            if (size.height >= minExpandedPx) {
-                                                measuredBarHeightPx = size.height
-                                            }
-                                        },
-                                ) {
-                                    icon()
-                                }
-                            },
-                            onClick = onClick,
-                            title = title,
-                        )
+            ),
+            contentKey = remember(selectedIndex, tabs, contentColor) {
+                listOf(selectedIndex, tabs, contentColor)
+            },
+            mergeStandaloneWhenExpanded = false,
+            tabsMorphProgress = searchProgress,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = index == selectedIndex
+                val tint = if (isSelected) selectedColor else unselectedColor
+                val onClick = {
+                    if (isSelected) {
+                        onActiveTabTap()
                     } else {
-                        tab(key = index, icon = icon, title = title, onClick = onClick)
+                        haptics.play(Haptic.Select)
                     }
+                    currentOnTabSelected(index)
+                }
+                val icon = @Composable {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = tint,
+                        modifier = Modifier.size(TAB_ICON_SIZE),
+                    )
+                }
+                val title = @Composable {
+                    Text(
+                        text = tab.label,
+                        style = tabLabelStyle(),
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                    )
+                }
+                if (index == standaloneIndex) {
+                    standaloneTab(
+                        key = index,
+                        icon = {
+                            val minExpandedPx = with(density) { 54.dp.roundToPx() }
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .onSizeChanged { size ->
+                                        if (size.height >= minExpandedPx) {
+                                            measuredBarHeightPx = size.height
+                                        }
+                                    },
+                            ) {
+                                icon()
+                            }
+                        },
+                        onClick = onClick,
+                        title = title,
+                    )
+                } else {
+                    tab(key = index, icon = icon, title = title, onClick = onClick)
                 }
             }
         }
 
-        // Morphing Liquid Glass search pill: starts at the exact right-side circle position
-        // & height, expands leftward to eat the tab bar, and shrinks back to the circle on dismiss.
+        // Morphing Liquid Glass search pill: sits directly over the tab row at BottomEnd,
+        // expanding leftward to eat the tab pill and shrinking back to the circle on dismiss.
         if (searchProgress > 0.001f && searchTab != null) {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .fillMaxWidth(),
-            ) {
-                AnimatedVisibility(
-                    visible = isSearching && song != null && !isImeVisible,
-                    enter = fadeIn(tween(160)),
-                    exit = fadeOut(tween(120)),
-                ) {
-                    song?.let { current ->
-                        GlassNowPlaying(
-                            song = current,
-                            isInline = false,
-                            isPlaying = isPlaying,
-                            isLoading = isLoading,
-                            animationsActive = animationsActive,
-                            contentColor = contentColor,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onExpand = onExpand,
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = onBlockedControl,
-                            dock = dock,
-                            pull = pull,
-                            modifier = Modifier.fillMaxWidth().then(glassSurface()),
-                            autoMixArtwork = autoMixArtwork,
-                        )
-                    }
-                }
-                MorphingSearchPill(
-                    progress = searchProgress,
-                    isSearching = isSearching,
-                    barHeight = barHeight,
-                    maxWidth = fullWidth,
-                    searchIcon = searchTab.icon,
-                    searchLabel = searchTab.label,
-                    searchIconTint = contentColor,
-                    onCircleClick = { currentOnTabSelected(standaloneIndex) },
-                    query = searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    onSubmit = onSearchSubmit,
-                    placeholder = searchPlaceholder,
-                    focusRequester = searchFocusRequester,
-                    focusRequested = searchFocusRequested,
-                    onFocusHandled = onSearchFocusHandled,
-                    onDismissSearch = onDismissSearch,
-                    contentColor = contentColor,
-                    surfaceModifier = glassSurface(),
-                )
-            }
+            MorphingSearchPill(
+                progress = searchProgress,
+                isSearching = isSearching,
+                barHeight = barHeight,
+                maxWidth = fullWidth,
+                searchIcon = searchTab.icon,
+                searchLabel = searchTab.label,
+                searchIconTint = contentColor,
+                onCircleClick = { currentOnTabSelected(standaloneIndex) },
+                query = searchQuery,
+                onQueryChange = onSearchQueryChange,
+                onSubmit = onSearchSubmit,
+                placeholder = searchPlaceholder,
+                focusRequester = searchFocusRequester,
+                focusRequested = searchFocusRequested,
+                onFocusHandled = onSearchFocusHandled,
+                onDismissSearch = onDismissSearch,
+                contentColor = contentColor,
+                surfaceModifier = glassSurface(),
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
         }
     }
 }
