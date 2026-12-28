@@ -65,7 +65,18 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -91,6 +102,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -1459,9 +1471,11 @@ private val BOTTOM_ICON_SIZE = 26.dp
  * three quarters of it, its corners about a fifth, and it is the tint at a
  * little over half strength so the artwork still colours it.
  */
-private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
-private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
-private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
+/** How far an unlit bottom or queue glyph is dimmed, so a lit one reads by contrast alone. */
+private const val BOTTOM_OFF_ALPHA = 0.45f
+
+/** Space between the bare glyphs of the player's bottom row. */
+private val BOTTOM_ROW_GAP = 26.dp
 
 /**
  * One half of the output capsule — wider than it is tall, so the capsule reads
@@ -1571,10 +1585,10 @@ private fun OutputPartyPill(
     val badge = rememberPartyBadge()
     val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val output = rememberOutputGlyph()
-    // Party half hidden only outside a party: once in one, this is the way to
-    // who's in it. Without it the output glyph stands alone, drawn like the
-    // lyrics and queue glyphs either side rather than as half a capsule.
-    if (!shown && !badge.inParty) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(BOTTOM_ROW_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         BottomGlyph(
             icon = output.icon,
             iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
@@ -1582,38 +1596,33 @@ private fun OutputPartyPill(
             onClick = onOutput,
             vibrant = true,
         )
-        return
-    }
-    Pill {
-        PillSegment(
-            icon = output.icon,
-            iconSize = output.size,
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
-            vibrant = true,
-        )
-        PillDivider()
-        PillSegment(
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
+        if (shown || badge.inParty) {
+            Box(contentAlignment = Alignment.Center) {
+                BottomGlyph(
+                    icon = Icons.Rounded.Person,
+                    iconSize = PILL_PARTY_SIZE * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                    contentDescription = if (badge.inParty) {
+                        stringResource(Res.string.listen_together_open_count, badge.members)
+                    } else {
+                        stringResource(Res.string.listen_together_open)
+                    },
+                    onClick = if (badge.inParty) onOpenMembers else onParty,
+                    highlighted = badge.inParty,
+                    vibrant = true,
+                )
+                if (badge.inParty) {
+                    Text(
+                        text = badge.members.toString(),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 4.dp, end = 2.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1912,41 +1921,9 @@ internal fun BottomGlyph(
     // The lit tile dodged like the glyphs around it, so lyrics or the queue
     // being up reads in the cover's colour rather than as a white patch.
     val tileDodged = tileChrome && vibrant && BOTTOM_ROW_BRIGHT
-    val tileColor = if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
-            // Lit: a rounded tile with the glyph cut out of it, the
-            // artwork showing through. The glyph is drawn first and the tile over
-            // it with SrcOut, which keeps the tile only where the glyph is not.
-            // Offscreen only while lit, so an unlit glyph costs no extra layer.
-            // A local blend isolates the tile; a shared blend needs a separate
-            // cut-out layer so SrcOut never sees the repeat badge.
-            .then(
-                if (highlighted) {
-                    (
-                        when {
-                            !blendInParent && tileDodged -> Modifier.vibrantChrome(true)
-                            !blendInParent && tileChrome -> Modifier.additiveChrome(true)
-                            else -> Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        }
-                    )
-                        .drawWithContent {
-                            drawContent()
-                            val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
-                            val corner = BOTTOM_ACTIVE_TILE_CORNER.toPx()
-                            drawRoundRect(
-                                color = tileColor,
-                                topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
-                                size = Size(side, side),
-                                cornerRadius = CornerRadius(corner, corner),
-                                blendMode = BlendMode.SrcOut,
-                            )
-                        }
-                } else {
-                    Modifier
-                },
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1964,13 +1941,13 @@ internal fun BottomGlyph(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
-        // layer above, which is blended as a whole.
+        // Lit by the glyph itself, no tile behind it: full white and crisp when
+        // on, dim and blended into the artwork when off.
         val chrome = LocalPlayerChrome.current && !highlighted
         val tint = when {
-            vibrant && chrome -> brightRowInk()
             highlighted -> Color.White
-            else -> chromeWhite(0.75f)
+            vibrant && chrome -> brightRowInk().copy(alpha = brightRowInk().alpha * BOTTOM_OFF_ALPHA)
+            else -> chromeWhite(BOTTOM_OFF_ALPHA)
         }
         val glyphChrome = when {
             blendInParent -> Modifier
@@ -2357,46 +2334,147 @@ private fun LosslessOrStats(
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
 ) {
+    // A tap on the badge opens a compact card of what is playing, as Apple
+    // Music does on its Lossless badge: source, format, depth, rate, bitrate
+    // and channels.
+    var infoOpen by remember { mutableStateOf(false) }
+    val haptics = rememberHaptics()
+    Box(
+        modifier = modifier.then(
+            if (nerdStats != null) {
+                Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    haptics.play(Haptic.Tap)
+                    infoOpen = true
+                }
+            } else {
+                Modifier
+            },
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        LosslessBadge(isLoading, stillRacing, losslessRequested, nerdStats)
+        if (infoOpen && nerdStats != null) {
+            Popup(
+                popupPositionProvider = remember { QualityBadgeAboveAnchor() },
+                onDismissRequest = { infoOpen = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                BadgeInfoCard(nerdStats, onClose = { infoOpen = false })
+            }
+        }
+    }
+}
+
+private class QualityBadgeAboveAnchor : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val gap = 12
+        val x = (anchorBounds.center.x - popupContentSize.width / 2)
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        val above = anchorBounds.top - popupContentSize.height - gap
+        val y = if (above >= 0) above else anchorBounds.bottom + gap
+        return IntOffset(x, y)
+    }
+}
+
+@Composable
+private fun BadgeInfoCard(stats: NerdStats.Snapshot, onClose: () -> Unit) {
+    val name = stats.sourceName
+    val source = when {
+        name == NerdStats.LOCAL_SOURCE -> stringResource(Res.string.badge_info_your_copy)
+        name.isNullOrBlank() || name == "Unknown" -> null
+        name.startsWith("YouTube", ignoreCase = true) -> "YouTube"
+        else -> name
+    }?.let { if (stats.fromCache) "$it · ${stringResource(Res.string.from_cache)}" else it }
+    val rows = buildList {
+        source?.let { add(stringResource(Res.string.badge_info_source) to it) }
+        (codecLabel(stats.mimeType)?.let { codec -> stats.container?.let { "$codec ($it)" } ?: codec })
+            ?.let { add(stringResource(Res.string.badge_info_format) to it) }
+        stats.bitDepth?.takeIf { it > 1 }?.let { add(stringResource(Res.string.badge_info_bit_depth) to stringResource(Res.string.bit_depth, it)) }
+        stats.sampleRateHz?.let {
+            add(
+                stringResource(Res.string.badge_info_sample_rate) to
+                    (NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f).replace(".0 kHz", " kHz")),
+            )
+        }
+        (stats.bitrateKbps ?: stats.pcmDataRateKbps)?.let { add(stringResource(Res.string.badge_info_bitrate) to "$it kbps") }
+        stats.channels?.let {
+            add(
+                stringResource(Res.string.badge_info_channels) to when (it) {
+                    1 -> stringResource(Res.string.mono)
+                    2 -> stringResource(Res.string.stereo)
+                    else -> stringResource(Res.string.channel_count, it)
+                },
+            )
+        }
+    }
+    Column(
+        modifier = Modifier
+            .widthIn(min = 200.dp, max = 300.dp)
+            .shadow(16.dp, RoundedCornerShape(18.dp))
+            .background(Color(0xF2202024), RoundedCornerShape(18.dp))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        rows.forEach { (label, value) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.55f),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(16.dp))
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LosslessBadge(
+    isLoading: Boolean,
+    stillRacing: Boolean,
+    losslessRequested: Boolean,
+    nerdStats: NerdStats.Snapshot?,
+    modifier: Modifier = Modifier,
+) {
+    val fromDevice = nerdStats?.sourceName == NerdStats.LOCAL_SOURCE
+    val deviceQuality = if (fromDevice) nerdStats?.qualityLine() else null
+    val lossySource = nerdStats?.sourceName
+        ?.takeUnless { it.isBlank() || it == NerdStats.LOCAL_SOURCE || it == "Unknown" }
+        ?.let { if (it.startsWith("YouTube", ignoreCase = true)) "YouTube" else it }
     when {
-        // Still resolving — either the player itself is buffering, or a
-        // module is still racing YouTube for this track in the background
-        // (see [NerdStats.racingLossless]) even though YouTube already won
-        // and is audible. Either way nothing measured yet to confirm with,
-        // so this is a statement of intent, not a result — no shimmer, so
-        // it never reads as "confirmed" before it is.
-        // [stillRacing] on its own, not gated on the lossless preference: a
-        // module outranks YouTube on the strength of the source order alone,
-        // so the lookup runs — and can come back lossless — with that switch
-        // off. Gating this on it left the badge blank through the wait and
-        // then jumped straight to "Hi-Res Lossless".
-        // The [isLoading] half is gated on `nerdStats == null` rather than
-        // `nerdStats?.isLossless != true`: `isLoading` is just
-        // `STATE_BUFFERING`, which a seek trips for a track whose quality
-        // question was already settled — swallowing back into cache still
-        // rebuffers. Gating on `!= true` read that rebuffer as "resolving"
-        // again and flashed "Upgrading Quality" over a track already known
-        // to be, say, Hi-Quality with no lossless copy anywhere. Once
-        // [nerdStats] exists there is something measured to show instead, so
-        // only a genuinely unmeasured track — or a real race via
-        // [stillRacing] — earns this label.
         (stillRacing && nerdStats?.isLossless != true) ||
             (isLoading && losslessRequested && nerdStats == null) -> LosslessLabel(
             text = stringResource(Res.string.upgrading_quality),
             iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Breathes for as long as the search runs: a wait, not a result,
-            // and the one badge state that is still going to change.
             pulsing = true,
             animated = false,
             modifier = modifier,
         )
-        nerdStats?.isLossless == true -> LosslessLabel(
-            // Same line Tidal, Qobuz and Apple Music draw it at — see
-            // [NerdStats.Snapshot.isHiRes].
-            text = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless),
+        deviceQuality != null -> LosslessLabel(
+            text = deviceQuality,
             iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Shimmer is reserved for the thing that was asked for and
-            // confirmed. It is what makes the badge read as an achievement
-            // rather than a label, which only one of these two is.
+            animated = nerdStats?.isLossless == true,
+            modifier = modifier,
+        )
+        nerdStats?.isLossless == true -> LosslessLabel(
+            text = if (nerdStats.bitDepth?.let { it > 16 || it == 1 } ?: nerdStats.isHiRes) "Hi-Res Lossless" else "Lossless",
+            iconPainter = painterResource(Res.drawable.ic_lossless),
             animated = true,
             modifier = modifier,
         )
@@ -2406,19 +2484,12 @@ private fun LosslessOrStats(
             iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
             modifier = modifier,
         )
-        // Lossy, but the good end of lossy — a module's 320kbps tier, which
-        // for a great many tracks is the best copy that exists anywhere the
-        // app can reach. See [NerdStats.Snapshot.isHiQuality].
-        nerdStats?.isHiQuality == true -> LosslessLabel(
-            text = stringResource(Res.string.high_quality),
+        lossySource != null -> LosslessLabel(
+            text = lossySource,
             animated = false,
-            iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
-            // A Material glyph's own size is 24dp; the badge's are drawn small.
-            iconSize = 13.dp,
+            iconPainter = painterResource(Res.drawable.ic_lossless),
             modifier = modifier,
         )
-        // Below that, no badge: "Medium Quality" and "Data Saver" are gone.
-        // The space under the bar is kept for what is worth announcing.
         else -> {}
     }
 }
@@ -2577,6 +2648,7 @@ private fun ShimmerText(
 @Composable
 private fun NerdStats.Snapshot.describe(): String? {
     val parts = buildList {
+        if (fromCache) add(stringResource(Res.string.from_cache))
         codecLabel(mimeType)?.let(::add)
         bitDepth?.let { add(stringResource(Res.string.bit_depth, it)) }
         sampleRateHz?.let { add(NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f)) }
@@ -2590,6 +2662,19 @@ private fun NerdStats.Snapshot.describe(): String? {
                 },
             )
         }
+    }
+    return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
+}
+
+@Composable
+private fun NerdStats.Snapshot.qualityLine(): String? {
+    val parts = if (isLossless) {
+        listOfNotNull(
+            bitDepth?.takeIf { it > 1 }?.let { stringResource(Res.string.bit_depth, it) } ?: container,
+            sampleRateHz?.let { NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f).replace(".0 kHz", " kHz") },
+        )
+    } else {
+        listOfNotNull(codecLabel(mimeType), bitrateKbps?.let { "$it kbps" })
     }
     return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
 }
@@ -2614,4 +2699,152 @@ private fun TrackAnalysisState.localizedLabel(): String = when (this) {
     TrackAnalysisState.ANALYSING -> stringResource(Res.string.analysis_in_progress)
     TrackAnalysisState.WAITING -> stringResource(Res.string.waiting)
     TrackAnalysisState.FAILED -> stringResource(Res.string.failed)
+}
+
+/**
+ * Floating bottom row for portrait NowPlayingScreen:
+ * Shows the "Playing from [Origin]" thumbnail + title on the left,
+ * and the clean bare action glyphs (Lyrics, Audio Output, Party, Queue)
+ * on the right.
+ */
+@Composable
+internal fun PlayerBottomRow(
+    song: Song,
+    playedBy: String?,
+    lyricsOpen: Boolean,
+    queueOpen: Boolean,
+    onToggleLyrics: () -> Unit,
+    onToggleQueue: () -> Unit,
+    onOpenOutput: () -> Unit,
+    onListenTogether: () -> Unit,
+    onOpenListenTogetherMembers: () -> Unit,
+    onOpenPlaybackOrigin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val badge = rememberPartyBadge()
+    val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
+    val output = rememberOutputGlyph()
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        onOpenPlaybackOrigin()
+                    },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val artUrl = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+            AsyncImage(
+                model = artUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.12f)),
+            )
+
+            Spacer(Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.playing_from, "").trim().trimEnd(':'),
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = 0.60f),
+                    ),
+                    maxLines = 1,
+                )
+                val originName = song.albumName?.takeIf { it.isNotBlank() }
+                    ?: song.playbackSource?.takeIf { it.isNotBlank() }
+                    ?: playbackOriginText(song, playedBy).takeIf { it.isNotBlank() }
+                    ?: song.title
+                Text(
+                    text = originName,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomGlyph(
+                icon = BitChordIcons.LyricsQuote,
+                contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
+                onClick = onToggleLyrics,
+                highlighted = lyricsOpen,
+                vibrant = true,
+            )
+            BottomGlyph(
+                icon = output.icon,
+                contentDescription = stringResource(Res.string.audio_output),
+                onClick = onOpenOutput,
+                highlighted = false,
+                iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                vibrant = true,
+            )
+            if (showPartyButton || badge.inParty) {
+                Box(contentAlignment = Alignment.Center) {
+                    BottomGlyph(
+                        icon = Icons.Rounded.Person,
+                        contentDescription = if (badge.inParty) {
+                            stringResource(Res.string.listen_together_open_count, badge.members)
+                        } else {
+                            stringResource(Res.string.listen_together_open)
+                        },
+                        onClick = if (badge.inParty) onOpenListenTogetherMembers else onListenTogether,
+                        highlighted = badge.inParty,
+                        iconSize = PILL_PARTY_SIZE * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                        vibrant = true,
+                    )
+                    if (badge.inParty) {
+                        Text(
+                            text = badge.members.toString(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 2.dp),
+                        )
+                    }
+                }
+            }
+            BottomGlyph(
+                icon = BitChordIcons.Queue,
+                contentDescription = stringResource(Res.string.up_next),
+                onClick = onToggleQueue,
+                highlighted = queueOpen,
+                haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
+                vibrant = true,
+            )
+        }
+    }
 }

@@ -104,7 +104,12 @@ import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
@@ -422,6 +427,27 @@ private const val SKELETON_PERIOD_MS = 1_400
 
 /** What a line reads at while the list is being scrolled by hand. */
 private const val BROWSING_ALPHA = 0.8f
+
+/**
+ * The screen a centred lyrics panel holds its line in the middle of,
+ * measured against [FrostedPlayerFrame] so sheet slides don't shift it.
+ */
+internal class LyricsFocusFrame {
+    var coordinates: LayoutCoordinates? = null
+}
+
+internal val LocalLyricsFocusFrame = staticCompositionLocalOf<LyricsFocusFrame?> { null }
+
+private const val SCREEN_MIDDLE_UNKNOWN = Int.MIN_VALUE
+private const val MIN_FOCUS_FRACTION = 0.3f
+private const val VIEWPORT_SETTLE_MS = 70L
+
+private fun lyricFocusAnchor(viewport: Int, screenMiddle: Int): Int {
+    if (viewport <= 0) return 0
+    val own = viewport / 2
+    if (screenMiddle == SCREEN_MIDDLE_UNKNOWN) return own
+    return screenMiddle.coerceIn((viewport * MIN_FOCUS_FRACTION).toInt(), own)
+}
 
 /** The playing line sits at 1; the rest sit fractionally back from it. */
 private const val INACTIVE_SCALE = 0.98f
@@ -1884,7 +1910,7 @@ internal fun LyricsPanel(
         derivedStateOf { listState.layoutInfo.viewportSize.height }
     }
     val keepScroll = remember(listState) { keepScrollInList(listState) }
-    var browsingByDrag by remember { mutableStateOf(false) }
+    var browsingByDrag by remember(trackKey) { mutableStateOf(false) }
     // While picking lines, the panel must not auto-scroll — the reader needs
     // the list to stay put so they can tap the lines they want.
     val browsing = browsingByDrag || picking
@@ -1977,35 +2003,50 @@ internal fun LyricsPanel(
     // Unsynced text has no line to hold anywhere, and centred it would only
     // open with half a screen of nothing above the first verse.
     val centered = centerFocus && isSynced
-    // Where a row [size] tall has to sit, in the list's own item offsets, to be
-    // the line being read: its top on the top padding, or its middle on the
-    // middle of the viewport.
+    val focusFrame = LocalLyricsFocusFrame.current
+    var screenMiddle by remember { mutableIntStateOf(SCREEN_MIDDLE_UNKNOWN) }
+    val placeOnScreen: (LayoutCoordinates) -> Unit = { list ->
+        val frame = focusFrame?.coordinates?.takeIf { it.isAttached } ?: list.findRootCoordinates()
+        val top = frame.localPositionOf(list, Offset.Zero).y
+        screenMiddle = (frame.size.height / 2f - top).roundToInt()
+    }
+    val focusAnchor by remember(listState) {
+        derivedStateOf { lyricFocusAnchor(viewportHeight, screenMiddle) }
+    }
     val focusOffset: (Int) -> Int = { size ->
         if (!centered) {
             0
         } else {
-            val info = listState.layoutInfo
-            (info.viewportStartOffset + info.viewportEndOffset) / 2 - size / 2
+            focusAnchor - listState.layoutInfo.beforeContentPadding - size / 2
         }
     }
-    // Nothing resets [browsing] off [controlsOpen] any more. It used to, so
-    // that tapping the controls back resumed following — but the controls now
-    // also come back by scrolling up, and clearing the flag there handed the
-    // panel straight back to the song mid-gesture, scrolling the reader away
-    // from the line they had gone looking for. The two timers below end a
-    // browse on their own terms.
-    // A newer line replaces an unfinished automatic scroll. Only a user's
-    // browsing gesture should suspend following, not our own animation.
-    LaunchedEffect(focusLine, browsing, controlsOpen, active) {
+    var settledViewport by remember(trackKey) { mutableIntStateOf(0) }
+    LaunchedEffect(focusLine, browsing, controlsOpen, active, viewportHeight) {
         if (active && isSynced && !browsing &&
             focusLine >= 0 && focusLine in lines.indices
         ) {
-            // Centred, the top padding is half the viewport, and it only exists
-            // a frame after the viewport does. Placing against the frame before
-            // it lands would leave the line that whole padding off centre.
-            snapshotFlow { listState.layoutInfo }.first {
-                it.viewportSize.height > 0 && (!centered || it.beforeContentPadding > 0)
+            if (placed && viewportHeight != settledViewport) {
+                var height = listState.layoutInfo.viewportSize.height
+                while (true) {
+                    delay(VIEWPORT_SETTLE_MS)
+                    val now = listState.layoutInfo.viewportSize.height
+                    if (now == height) break
+                    height = now
+                }
+                settledViewport = height
+            } else if (!placed) {
+                settledViewport = viewportHeight
             }
+            snapshotFlow {
+                val info = listState.layoutInfo
+                info.viewportSize.height > 0 && (
+                    !centered || (
+                        screenMiddle != SCREEN_MIDDLE_UNKNOWN &&
+                            focusAnchor > 0 &&
+                            abs(info.beforeContentPadding - focusAnchor) <= 1
+                        )
+                    )
+            }.first { it }
             // Keep the same anchor whether the playback controls are visible or hidden.
             val visible = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == focusLine }
             when {
@@ -2081,22 +2122,14 @@ internal fun LyricsPanel(
         state = listState,
         modifier = modifier
             .bleedHorizontally(PLAYER_GUTTER)
+            .onGloballyPositioned(placeOnScreen)
             .nestedScroll(controlsOnScroll)
             .nestedScroll(keepScroll)
-            // Browsing leaves taps to each lyric row's seek action throughout
-            // the list — and picking leaves them nothing at all: the gesture
-            // below takes taps at the initial pass, so while a pick is open it
-            // would swallow every choice before the row ever saw it.
             .revealLyricsControlsOnTap(!controlsOpen && !picking, onBottomHalfTap)
             .fadingEdges(),
-        // Each row carries GLOW_ROOM of its own inset for the halo, so the
-        // list hands that much back — otherwise the lines would sit a glow's
-        // width further apart and further in than they used to.
-        // Centred, half the viewport above the first line, so that it too can
-        // be brought to the middle.
         contentPadding = PaddingValues(
             top = if (centered) {
-                with(LocalDensity.current) { viewportHeight.toDp() } * 0.5f
+                with(LocalDensity.current) { focusAnchor.toDp() }
             } else {
                 (focusTop ?: 40.dp) - GLOW_ROOM
             },

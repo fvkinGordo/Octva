@@ -2001,36 +2001,51 @@ fun NowPlayingScreen(
     val queueRepeatBadgePresence = rememberQueueRepeatBadgePresence(queueOpen, repeatMode, shuffleEnabled)
     val queueAutoplayBadgePresence = rememberQueueAutoplayBadgePresence(queueOpen, autoplayEnabled)
     val playerActions: @Composable () -> Unit = {
-        PlayerActionRow(
-            lyricsOpen = lyricsOpen,
-            queueOpen = queueOpen,
-            repeatMode = repeatMode,
-            shuffleEnabled = shuffleEnabled,
-            autoplayEnabled = autoplayEnabled,
-            queueRepeatBadgePresence = queueRepeatBadgePresence,
-            queueAutoplayBadgePresence = queueAutoplayBadgePresence,
-            onToggleLyrics = toggleLyrics,
-            onToggleQueue = toggleQueue,
-            onOpenOutput = openAudioOutput,
-            onListenTogether = onListenTogether,
-            onOpenListenTogetherMembers = openListenTogetherMembers,
-        )
-        // Keep the current output caption visible in every state, except on
-        // a phone on its side: its left column is only a phone's width tall,
-        // and the sleeve needs that room more than the caption does. A
-        // tablet's landscape has room for both.
-        if (!(sideways && !fullscreenInPlace)) {
-            Spacer(Modifier.height(18.dp))
-            Box(
-                modifier = Modifier.fillMaxWidth().height(20.dp),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                OutputCaption(
-                    accountName = accountName,
-                    onOpenOutput = openAudioOutput,
-                    onOpenMembers = openListenTogetherMembers,
-                )
+        if (sideways) {
+            PlayerActionRow(
+                lyricsOpen = lyricsOpen,
+                queueOpen = queueOpen,
+                repeatMode = repeatMode,
+                shuffleEnabled = shuffleEnabled,
+                autoplayEnabled = autoplayEnabled,
+                queueRepeatBadgePresence = queueRepeatBadgePresence,
+                queueAutoplayBadgePresence = queueAutoplayBadgePresence,
+                onToggleLyrics = toggleLyrics,
+                onToggleQueue = toggleQueue,
+                onOpenOutput = openAudioOutput,
+                onListenTogether = onListenTogether,
+                onOpenListenTogetherMembers = openListenTogetherMembers,
+            )
+            // Keep the current output caption visible in every state, except on
+            // a phone on its side: its left column is only a phone's width tall,
+            // and the sleeve needs that room more than the caption does. A
+            // tablet's landscape has room for both.
+            if (!(sideways && !fullscreenInPlace)) {
+                Spacer(Modifier.height(18.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(20.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    OutputCaption(
+                        accountName = accountName,
+                        onOpenOutput = openAudioOutput,
+                        onOpenMembers = openListenTogetherMembers,
+                    )
+                }
             }
+        } else {
+            PlayerBottomRow(
+                song = song,
+                playedBy = playedBy,
+                lyricsOpen = lyricsOpen,
+                queueOpen = queueOpen,
+                onToggleLyrics = toggleLyrics,
+                onToggleQueue = toggleQueue,
+                onOpenOutput = openAudioOutput,
+                onListenTogether = onListenTogether,
+                onOpenListenTogetherMembers = openListenTogetherMembers,
+                onOpenPlaybackOrigin = openPlaybackOrigin,
+            )
         }
     }
 
