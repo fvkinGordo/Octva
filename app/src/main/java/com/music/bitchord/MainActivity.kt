@@ -18,6 +18,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
@@ -1331,6 +1334,19 @@ private fun BitChordApp(
         selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
         else -> null
     }
+    // Automatically recover any feed that failed while the screen was locked,
+    // in Doze, or during a momentary network drop whenever the app returns to foreground.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.retryFailedFeeds()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // The lead shelf is listening history, so opening Home after playing
     // something is exactly when it needs re-fetching.
     LaunchedEffect(currentFeed) {

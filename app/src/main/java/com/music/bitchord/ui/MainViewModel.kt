@@ -1,6 +1,8 @@
 package com.music.bitchord.ui
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.bitchord.R
@@ -1625,9 +1627,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Call when the library tab becomes visible. */
     fun onLibraryShown() {
         loadPlaylists()
+        if (_signedIn.value && _library.value is UiState.Error) {
+            loadLibrary()
+            return
+        }
         if (!libraryStale) return
         libraryStale = false
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
+    }
+
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * Retries any top-level feed that failed (e.g. cold-start while Doze /
+     * background network firewall was still active or during a brief drop).
+     */
+    fun retryFailedFeeds() {
+        if (_home.value is UiState.Error) {
+            loadHome()
+        } else if (_homeChipFeed.value is UiState.Error) {
+            _selectedHomeChip.value?.let(::selectHomeChip)
+        }
+        if (_signedIn.value) {
+            if (_library.value is UiState.Error) loadLibrary()
+            if (_account.value == null) loadAccount()
+        }
+        if (_explore.value is UiState.Error) loadExplore()
+        if (_signedIn.value && _mixes.value is UiState.Error) loadMixes()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        networkCallback?.let { cb ->
+            runCatching { connectivityManager?.unregisterNetworkCallback(cb) }
+        }
+        networkCallback = null
+        connectivityManager = null
     }
 
     init {
@@ -1692,6 +1728,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             AppUpdateChecker.clearCache(getApplication())
             AppUpdateChecker.check()
         }
+        // Automatically recover any feed that failed while offline or during
+        // a Doze / background-firewall transition as soon as connectivity returns.
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        if (cm != null) {
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    viewModelScope.launch { retryFailedFeeds() }
+                }
+            }
+            if (runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess) {
+                connectivityManager = cm
+                networkCallback = cb
+            }
+        }
     }
 
     /**
@@ -1706,6 +1756,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
+        if (_home.value is UiState.Error) {
+            loadHome()
+            return
+        }
+        if (_homeChipFeed.value is UiState.Error) {
+            _selectedHomeChip.value?.let(::selectHomeChip)
+        }
         if (!homeStale) return
         homeStale = false
         // A first load already in flight will pick the new play up by itself.
@@ -1806,7 +1863,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the Explore tab becomes visible; loads it the first time. */
     fun onExploreShown() {
-        if (!exploreRequested) loadExplore()
+        if (!exploreRequested || _explore.value is UiState.Error) loadExplore()
     }
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
@@ -1827,7 +1884,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun onMixesShown() {
         if (!_signedIn.value) return
-        if (!mixesRequested || mixesRequestedFor != listenerKey()) loadMixes()
+        if (!mixesRequested || mixesRequestedFor != listenerKey() || _mixes.value is UiState.Error) loadMixes()
     }
 
     private suspend fun fetchMixes(identity: String?) {
