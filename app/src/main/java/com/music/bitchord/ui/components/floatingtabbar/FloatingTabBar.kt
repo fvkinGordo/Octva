@@ -463,11 +463,13 @@ private fun SharedTransitionScope.InlineBar(
                 elevations = elevations,
                 animatedVisibilityScope = animatedVisibilityScope,
                 tabBarContentModifier = tabBarContentModifier,
-                modifier = Modifier.graphicsLayer {
-                    val p = tabsMorphProgress.coerceIn(0f, 1f)
-                    if (p > 0f) {
+                modifier = if (tabsMorphProgress > 0.001f) {
+                    Modifier.graphicsLayer {
+                        val p = tabsMorphProgress.coerceIn(0f, 1f)
                         alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
                     }
+                } else {
+                    Modifier
                 }
             )
         }
@@ -497,9 +499,13 @@ private fun SharedTransitionScope.InlineBar(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
-                    .graphicsLayer {
-                        alpha = if (tabsMorphProgress > 0.001f) 0f else 1f
-                    }
+                    .then(
+                        if (tabsMorphProgress > 0.001f) {
+                            Modifier.graphicsLayer { alpha = 0f }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
         }
     }
@@ -718,15 +724,19 @@ private fun SharedTransitionScope.ExpandedBar(
                         tabBarContentModifier = tabBarContentModifier,
                         modifier = Modifier
                             .weight(1f)
-                            .graphicsLayer {
-                                val p = tabsMorphProgress.coerceIn(0f, 1f)
-                                if (p > 0f) {
-                                    alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
-                                    translationX = -size.width * 0.25f * p
-                                    scaleX = 1f - 0.14f * p
-                                    transformOrigin = TransformOrigin(0f, 0.5f)
+                            .then(
+                                if (tabsMorphProgress > 0.001f) {
+                                    Modifier.graphicsLayer {
+                                        val p = tabsMorphProgress.coerceIn(0f, 1f)
+                                        alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
+                                        translationX = -size.width * 0.25f * p
+                                        scaleX = 1f - 0.14f * p
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
+                                } else {
+                                    Modifier
                                 }
-                            }
+                            )
                     )
                 }
 
@@ -741,9 +751,13 @@ private fun SharedTransitionScope.ExpandedBar(
                         modifier = Modifier
                             .fillMaxHeight()
                             .aspectRatio(1f)
-                            .graphicsLayer {
-                                alpha = if (tabsMorphProgress > 0.001f) 0f else 1f
-                            }
+                            .then(
+                                if (tabsMorphProgress > 0.001f) {
+                                    Modifier.graphicsLayer { alpha = 0f }
+                                } else {
+                                    Modifier
+                                }
+                            )
                     )
                 }
             }
@@ -924,6 +938,7 @@ private fun SharedTransitionScope.ExpandedTabs(
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }
