@@ -286,19 +286,28 @@ internal fun MorphingSearchPill(
         }
 
         if (fieldAlpha > 0.01f) {
+            val compact = barHeight <= 52.dp
+            val textStyle = if (compact) {
+                MaterialTheme.typography.bodyMedium
+            } else {
+                MaterialTheme.typography.bodyLarge
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { alpha = fieldAlpha }
-                    .padding(start = 18.dp, end = 6.dp),
+                    .padding(
+                        start = if (compact) 14.dp else 18.dp,
+                        end = if (compact) 4.dp else 6.dp,
+                    ),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
                     tint = contentColor.copy(alpha = 0.7f),
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(if (compact) 18.dp else 20.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -311,7 +320,7 @@ internal fun MorphingSearchPill(
                         },
                 )
 
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
 
                 Box(
                     contentAlignment = Alignment.CenterStart,
@@ -320,7 +329,7 @@ internal fun MorphingSearchPill(
                     if (query.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = textStyle,
                             color = contentColor.copy(alpha = 0.55f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -330,7 +339,7 @@ internal fun MorphingSearchPill(
                         value = query,
                         onValueChange = onQueryChange,
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = contentColor),
+                        textStyle = textStyle.copy(color = contentColor),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
@@ -354,13 +363,13 @@ internal fun MorphingSearchPill(
                             runCatching { focusRequester.requestFocus() }
                             keyboardController?.show()
                         },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(if (compact) 32.dp else 36.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Cancel,
                             contentDescription = null,
                             tint = contentColor.copy(alpha = 0.6f),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(if (compact) 16.dp else 18.dp),
                         )
                     }
                 }
@@ -372,13 +381,13 @@ internal fun MorphingSearchPill(
                         keyboardController?.hide()
                         onDismissSearch()
                     },
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(if (compact) 38.dp else 44.dp),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = null,
                         tint = contentColor.copy(alpha = 0.85f),
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(if (compact) 20.dp else 22.dp),
                     )
                 }
             }

@@ -220,6 +220,7 @@ fun FloatingTabBar(
     contentKey: Any? = null,
     mergeStandaloneWhenExpanded: Boolean = false,
     tabsMorphProgress: Float = 0f,
+    tabsRowHeightOverride: Dp? = null,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
@@ -246,6 +247,7 @@ fun FloatingTabBar(
                     tabBarContentModifier = tabBarContentModifier,
                     animatedVisibilityScope = this@AnimatedContent,
                     tabsMorphProgress = tabsMorphProgress,
+                    tabsRowHeightOverride = tabsRowHeightOverride,
                 )
             } else {
                 ExpandedBar(
@@ -261,6 +263,7 @@ fun FloatingTabBar(
                     tabBarContentModifier = tabBarContentModifier,
                     animatedVisibilityScope = this@AnimatedContent,
                     tabsMorphProgress = tabsMorphProgress,
+                    tabsRowHeightOverride = tabsRowHeightOverride,
                 )
             }
         }
@@ -432,6 +435,7 @@ private fun SharedTransitionScope.InlineBar(
     tabBarContentModifier: @Composable () -> Modifier,
     animatedVisibilityScope: AnimatedVisibilityScope,
     tabsMorphProgress: Float = 0f,
+    tabsRowHeightOverride: Dp? = null,
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
     val standaloneTab = scope.standaloneTab
@@ -644,6 +648,7 @@ private fun SharedTransitionScope.ExpandedBar(
     tabBarContentModifier: @Composable () -> Modifier,
     animatedVisibilityScope: AnimatedVisibilityScope,
     tabsMorphProgress: Float = 0f,
+    tabsRowHeightOverride: Dp? = null,
 ) {
     val standaloneTab = scope.standaloneTab.takeUnless { mergeStandalone }
     val pillTabs = scope.standaloneTab
@@ -681,7 +686,13 @@ private fun SharedTransitionScope.ExpandedBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Max)
+                .then(
+                    if (tabsRowHeightOverride != null) {
+                        Modifier.height(tabsRowHeightOverride)
+                    } else {
+                        Modifier.height(IntrinsicSize.Max)
+                    }
+                )
         ) {
             if (hasTabGroup) {
                 ExpandedTabs(

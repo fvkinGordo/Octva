@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onSizeChanged
@@ -188,9 +189,31 @@ fun GlassNavBar(
         SEARCH_PILL_HEIGHT
     }
 
-    LaunchedEffect(isSearching) {
-        if (isSearching) scrollConnection.expand()
+    // Capture synchronously on the frame we enter search whether the bar was
+    // collapsed inline (48dp circles). If so, expand the bar so the inline
+    // mini player morphs up into the normal mini player, while the search pill
+    // itself stays at the compact 48dp height.
+    var prevIsSearching by remember { mutableStateOf(isSearching) }
+    var searchCompactHeight by remember { mutableStateOf(false) }
+    if (isSearching != prevIsSearching) {
+        if (isSearching) {
+            searchCompactHeight = scrollConnection.isInline
+        }
+        prevIsSearching = isSearching
     }
+    LaunchedEffect(isSearching) {
+        if (isSearching && scrollConnection.isInline) {
+            scrollConnection.expand()
+        }
+    }
+    LaunchedEffect(searchProgress, isSearching) {
+        if (!isSearching && searchProgress <= 0.001f) {
+            searchCompactHeight = false
+        }
+    }
+
+    val activeSearchHeight = if (searchCompactHeight) 48.dp else barHeight
+    val tabsRowHeightOverride = if (searchCompactHeight && searchProgress > 0.01f) 48.dp else null
 
     val searchTab = tabs.getOrNull(standaloneIndex)
 
@@ -280,6 +303,7 @@ fun GlassNavBar(
             },
             mergeStandaloneWhenExpanded = false,
             tabsMorphProgress = searchProgress,
+            tabsRowHeightOverride = tabsRowHeightOverride,
         ) {
             tabs.forEachIndexed { index, tab ->
                 val isSelected = index == selectedIndex
@@ -343,7 +367,7 @@ fun GlassNavBar(
             MorphingSearchPill(
                 progress = searchProgress,
                 isSearching = isSearching,
-                barHeight = barHeight,
+                barHeight = activeSearchHeight,
                 maxWidth = fullWidth,
                 searchIcon = searchTab.icon,
                 searchLabel = searchTab.label,
