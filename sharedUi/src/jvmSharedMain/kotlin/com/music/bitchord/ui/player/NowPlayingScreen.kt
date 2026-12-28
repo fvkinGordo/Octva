@@ -2039,6 +2039,11 @@ fun NowPlayingScreen(
                 playedBy = playedBy,
                 lyricsOpen = lyricsOpen,
                 queueOpen = queueOpen,
+                repeatMode = repeatMode,
+                shuffleEnabled = shuffleEnabled,
+                autoplayEnabled = autoplayEnabled,
+                queueRepeatBadgePresence = queueRepeatBadgePresence,
+                queueAutoplayBadgePresence = queueAutoplayBadgePresence,
                 onToggleLyrics = toggleLyrics,
                 onToggleQueue = toggleQueue,
                 onOpenOutput = openAudioOutput,
@@ -3460,24 +3465,11 @@ fun NowPlayingScreen(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        // While the origin caption is present the handle belongs at
-                        // the top of the strip. As lyrics or the queue replace the
-                        // album-cover player, it glides into the now-empty strip's
-                        // vertical centre alongside the caption's fade. Hidden by
-                        // its setting, the strip stays and still closes the sheet.
+                        // Portrait shows "Playing from" in the bottom PlayerBottomRow,
+                        // so the top strip holds only the centered drag handle.
                         if (!hidePlayerHandle) Box(
                             Modifier
-                                .align(Alignment.TopCenter)
-                                .offset {
-                                    IntOffset(
-                                        x = 0,
-                                        y = lerp(
-                                            6.dp,
-                                            (topStrip - 5.dp).coerceAtLeast(0.dp) / 2,
-                                            p(),
-                                        ).roundToPx(),
-                                    )
-                                }
+                                .align(Alignment.Center)
                                 .width(38.dp)
                                 .height(5.dp)
                                 .graphicsLayer { alpha = spotifyChromeAlpha }
@@ -3486,23 +3478,6 @@ fun NowPlayingScreen(
                                 .additiveChrome(LocalPlayerChrome.current)
                                 .background(chromeWhite(0.70f)),
                         )
-                        // [p] is the shared album-to-panel transition. Keeping this in
-                        // composition until its final frame gives the caption a real
-                        // fade on both entry and exit, but removes its click target
-                        // entirely once lyrics or the queue owns the player.
-                        if (!hideSongStatus) {
-                            WhileShown({ !collapseAlmostDone }) {
-                                PlaybackOriginCaption(
-                                    text = playbackOriginText(song, playedBy),
-                                    onClick = openPlaybackOrigin,
-                                    textAlign = TextAlign.Center,
-                                    contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = 1.dp),
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .graphicsLayer { alpha = (1f - p()) * spotifyChromeAlpha },
-                                )
-                            }
-                        }
                     }
 
                     // The queue measures against this host, not the shrinking space
