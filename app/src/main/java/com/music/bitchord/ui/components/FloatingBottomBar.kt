@@ -202,8 +202,8 @@ internal val SEARCH_PILL_HEIGHT = 62.dp
 /** Extra breathing room between the bottom search pill and the top of the IME. */
 internal val SEARCH_IME_LIFT = 10.dp
 
-/** Spring used when the Search circle expands to eat the tab pill and collapses back. */
-internal val SearchMorphSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 340f)
+/** Critically damped spring so the search morph settles cleanly at 0f/1f with no bounce-back glitch. */
+internal val SearchMorphSpring = spring<Float>(dampingRatio = 1f, stiffness = 380f)
 
 /**
  * Single surface that morphs seamlessly between the right-aligned circular

@@ -179,14 +179,20 @@ fun GlassNavBar(
     )
 
     val density = LocalDensity.current
-    // Measure the actual rendered height of the standalone Search circle (which
-    // equals the expanded tab pill's height) so the morphing search pill is an
-    // exact 1:1 pixel match with zero vertical shift.
+    // Measure the actual rendered height of the standalone Search circle in both
+    // expanded and inline states so the morphing search pill is an exact 1:1
+    // pixel match with zero vertical shift or snap at settlement.
     var measuredBarHeightPx by remember { mutableIntStateOf(0) }
+    var measuredInlineHeightPx by remember { mutableIntStateOf(0) }
     val barHeight = if (measuredBarHeightPx > 0) {
         with(density) { measuredBarHeightPx.toDp() }
     } else {
         SEARCH_PILL_HEIGHT
+    }
+    val inlineBarHeight = if (measuredInlineHeightPx > 0) {
+        with(density) { measuredInlineHeightPx.toDp() }
+    } else {
+        48.dp
     }
 
     // Capture synchronously on the frame we enter search whether the bar was
@@ -216,13 +222,13 @@ fun GlassNavBar(
         }
     }
 
-    val activeSearchHeight = if (searchCompactHeight) 48.dp else barHeight
+    val activeSearchHeight = if (searchCompactHeight) inlineBarHeight else barHeight
     val compactBottomLift = if (searchCompactHeight && !isImeVisible) INLINE_LIFT else 0.dp
     // When entering search from the compact inline bar, hide ExpandedTabs and
     // ExpandedStandaloneTab completely so their sharedElement transitions never
-    // flash the expanded 4-tab bar behind the compact 48dp search pill.
+    // flash the expanded 4-tab bar behind the compact search pill.
     val hideTabsRowInExpanded = searchCompactHeight
-    val expandedTabsRowReservedHeight = if (searchCompactHeight) 48.dp + compactBottomLift else null
+    val expandedTabsRowReservedHeight = if (searchCompactHeight) inlineBarHeight + compactBottomLift else null
 
     val searchTab = tabs.getOrNull(standaloneIndex)
 
@@ -356,6 +362,8 @@ fun GlassNavBar(
                                     .onSizeChanged { size ->
                                         if (size.height >= minExpandedPx) {
                                             measuredBarHeightPx = size.height
+                                        } else if (size.height > 0) {
+                                            measuredInlineHeightPx = size.height
                                         }
                                     },
                             ) {
