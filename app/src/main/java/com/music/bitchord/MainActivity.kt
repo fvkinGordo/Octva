@@ -82,6 +82,7 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Upgrade
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.ui.haptics.Haptic
@@ -7017,12 +7018,13 @@ private fun UpdateAvailableAction(
                 )
             }
         } else {
+            val showingDownload = arrowRotation >= 90f
             Icon(
-                Icons.Rounded.ArrowUpward,
+                imageVector = if (showingDownload) Icons.Rounded.Download else Icons.Rounded.Upgrade,
                 contentDescription = stringResource(R.string.update_available, version),
                 tint = iconTint,
                 modifier = Modifier.graphicsLayer {
-                    rotationZ = arrowRotation
+                    rotationZ = if (showingDownload) arrowRotation - 180f else arrowRotation
                     val s = if (breathing) breathScale else 1f
                     scaleX = s
                     scaleY = s
