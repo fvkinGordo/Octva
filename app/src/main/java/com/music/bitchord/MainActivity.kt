@@ -42,6 +42,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -3075,15 +3077,21 @@ private fun BitChordApp(
         )
     }
 
+    var lastNonSearchTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != TAB_SEARCH) lastNonSearchTab = selectedTab
+    }
+
     // One step back, from anywhere: the page on top of the stack, then a mood
-    // or genre opened inside Explore, then any tab but Home back to Home. Only
-    // Home itself hands back to the system, which is what actually closes or
-    // minimizes the app. The gesture and the bar's back button both come here,
-    // so they can never disagree about what is on top.
+    // or genre opened inside Explore, then Search back to the previous tab,
+    // then any tab but Home back to Home. Only Home itself hands back to the
+    // system, which is what actually closes or minimizes the app.
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop() && !viewModel.closeMoodGenre()) {
+            selectedTab = if (selectedTab == TAB_SEARCH) lastNonSearchTab else TAB_HOME
+        }
     }
 
     Box(
@@ -4198,7 +4206,7 @@ private fun BitChordApp(
                                 detail != null && detailActiveShelf != null -> true
                                 detail != null -> detailScrolled
                                 selectedMoodGenre != null -> true
-                                else -> scrolled || selectedTab == TAB_SEARCH
+                                else -> scrolled
                             }
                         },
                         refreshing = currentFeed != null && currentFeed in refreshing,
@@ -4210,39 +4218,7 @@ private fun BitChordApp(
                             else -> null
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
-                        // Only on the Search tab itself, not on anything pushed over it.
-                        accessory = if (
-                            selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
-                        ) {
-                            {
-                                // The search field lives up here in the bar, beside the
-                                // account photo, so it answers the nav bar's Search tap
-                                // itself: focus and keyboard, the way the page used to.
-                                val keyboard = LocalSoftwareKeyboardController.current
-                                LaunchedEffect(searchFocusRequested) {
-                                    if (searchFocusRequested) {
-                                        searchFieldFocus.requestFocus()
-                                        keyboard?.show()
-                                        searchFocusRequested = false
-                                    }
-                                }
-                                SearchField(
-                                    query = query,
-                                    onQueryChange = viewModel::onQueryChange,
-                                    onSubmit = viewModel::submitSearch,
-                                    focusRequester = searchFieldFocus,
-                                    placeholder = org.jetbrains.compose.resources.stringResource(
-                                        if (searchSource == SearchSource.LIBRARY) {
-                                            SharedRes.string.search_library_hint
-                                        } else if (searchSource == SearchSource.ADDONS) {
-                                            SharedRes.string.search_addons_hint
-                                        } else {
-                                            SharedRes.string.search_hint
-                                        },
-                                    ),
-                                )
-                            }
-                        } else null,
+                        accessory = null,
                         actions = {
                             // This is intentionally scoped to Listen together: the
                             // round-trip time is meaningful while coordinating a
@@ -4543,6 +4519,17 @@ private fun BitChordApp(
                     }
 
                     val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                    val isSearching = selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                    val searchPlaceholder = org.jetbrains.compose.resources.stringResource(
+                        when (searchSource) {
+                            SearchSource.LIBRARY -> SharedRes.string.search_library_hint
+                            SearchSource.ADDONS -> SharedRes.string.search_addons_hint
+                            else -> SharedRes.string.search_hint
+                        },
+                    )
+                    val dismissSearch: () -> Unit = {
+                        selectedTab = lastNonSearchTab
+                    }
                     if (glassActive) Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -4581,6 +4568,15 @@ private fun BitChordApp(
                             modifier = Modifier.fillMaxWidth(),
                             onActiveTabTap = onActiveTabTap,
                             autoMixArtwork = miniArtwork,
+                            isSearching = isSearching,
+                            searchQuery = query,
+                            onSearchQueryChange = viewModel::onQueryChange,
+                            onSearchSubmit = viewModel::submitSearch,
+                            searchPlaceholder = searchPlaceholder,
+                            searchFocusRequester = searchFieldFocus,
+                            searchFocusRequested = searchFocusRequested,
+                            onSearchFocusHandled = { searchFocusRequested = false },
+                            onDismissSearch = dismissSearch,
                         )
                     } else Column(
                         modifier = Modifier
@@ -4597,31 +4593,40 @@ private fun BitChordApp(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         QueueActionNoticeHost(queueNotice)
-                        player.song?.let { song ->
-                            MiniPlayer(
-                                song = song,
-                                isPlaying = player.isPlaying,
-                                isLoading = playPauseBusy,
-                                animationsActive = !showNowPlaying,
-                                hazeState = hazeState,
-                                onPlayPause = {
-                                    togglePlayPause()
-                                },
-                                onNext = { controller?.seekToNextMediaItem() },
-                                onPrevious = { controller?.seekToPrevious() },
-                                onExpand = if (reducePlayerMotion) {
-                                    { showNowPlaying = true }
-                                } else {
-                                    playerSheetMotion::open
-                                },
-                                controlsLocked = controlsLocked,
-                                onBlockedControl = showHostOnlyNotice,
-                                dock = activeDock,
-                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                                modifier = Modifier.fillMaxWidth(),
-                                autoMixArtwork = miniArtwork,
-                            )
-                            Spacer(Modifier.height(8.dp))
+                        val imeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
+                        AnimatedVisibility(
+                            visible = player.song != null && !(isSearching && imeVisible),
+                            enter = fadeIn(tween(160)),
+                            exit = fadeOut(tween(120)),
+                        ) {
+                            player.song?.let { song ->
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    MiniPlayer(
+                                        song = song,
+                                        isPlaying = player.isPlaying,
+                                        isLoading = playPauseBusy,
+                                        animationsActive = !showNowPlaying,
+                                        hazeState = hazeState,
+                                        onPlayPause = {
+                                            togglePlayPause()
+                                        },
+                                        onNext = { controller?.seekToNextMediaItem() },
+                                        onPrevious = { controller?.seekToPrevious() },
+                                        onExpand = if (reducePlayerMotion) {
+                                            { showNowPlaying = true }
+                                        } else {
+                                            playerSheetMotion::open
+                                        },
+                                        controlsLocked = controlsLocked,
+                                        onBlockedControl = showHostOnlyNotice,
+                                        dock = activeDock,
+                                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        autoMixArtwork = miniArtwork,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                            }
                         }
                         FloatingBottomBar(
                             tabs = tabs,
@@ -4629,6 +4634,15 @@ private fun BitChordApp(
                             hazeState = hazeState,
                             onTabSelected = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
+                            isSearching = isSearching,
+                            searchQuery = query,
+                            onSearchQueryChange = viewModel::onQueryChange,
+                            onSearchSubmit = viewModel::submitSearch,
+                            searchPlaceholder = searchPlaceholder,
+                            searchFocusRequester = searchFieldFocus,
+                            searchFocusRequested = searchFocusRequested,
+                            onSearchFocusHandled = { searchFocusRequested = false },
+                            onDismissSearch = dismissSearch,
                         )
                     }
                 }
