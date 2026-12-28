@@ -664,15 +664,14 @@ private fun BitChordApp(
     // sheet's travel: read straight off the fraction, each of those frames
     // redrew the page's whole window behind the player, glass and blurs and all.
     val coveredByPlayer by remember {
-        derivedStateOf { showNowPlaying && playerDock.attached && playerDock.openFraction() >= 1f }
+        derivedStateOf { showNowPlaying && playerDock.openFraction() >= 1f }
     }
-    // "Reduce animation" keeps the player as it always was: M3's own slide up
-    // and down, its own scrim and window animations, no pull from the mini
-    // player and no artwork flying between the two. Everything below that
-    // takes part in the docking asks for [activeDock] / this, never for the
-    // dock or the motion directly.
+    // Keep the full player as a solid sheet sliding cleanly up from below and
+    // sliding straight back down off-screen (no artwork stretching or fade-in
+    // morph), while the mini player keeps its artwork/text intact and lifts
+    // gently alongside the pull until covered by the player sheet.
     val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val activeDock = playerDock.takeIf { !reducePlayerMotion }
+    val activeDock: PlayerDock? = null
     playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
     // How the app takes the player down, whatever for: a back press, or a page
     // opened from inside it. Set straight to false, the sheet left in one frame
@@ -5183,7 +5182,7 @@ private fun BitChordApp(
                             // its own background is opaque, and a full-screen
                             // blend behind it is paid on every frame the window
                             // draws for nothing anyone can see.
-                            if (!reducePlayerMotion && open > 0f && !(open >= 1f && playerDock.attached)) {
+                            if (!reducePlayerMotion && open > 0f && open < 1f) {
                                 val top = playerSheetMotion.position().takeUnless { it.isNaN() } ?: 0f
                                 drawRect(
                                     color = Color.Black.copy(alpha = PLAYER_SCRIM_ALPHA * open),
