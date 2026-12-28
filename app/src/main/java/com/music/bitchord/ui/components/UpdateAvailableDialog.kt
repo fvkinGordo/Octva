@@ -1,6 +1,15 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -11,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -56,8 +65,12 @@ internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.28f)
 
 private val DOWNLOAD_ROW_HEIGHT = 4.dp
 
+/** Wider & taller metrics for the software update sheet so changelogs breathe. */
+private val UPDATE_DIALOG_MAX_WIDTH = 360.dp
+private val UPDATE_DIALOG_CORNER = 20.dp
+
 /** How much of the card's height the release notes are allowed to fill before scrolling. */
-private val NOTES_MAX_HEIGHT = 220.dp
+private val NOTES_MAX_HEIGHT = 340.dp
 
 /**
  * Once-per-launch nudge that a newer build is on GitHub Releases — the top
@@ -81,6 +94,7 @@ private val NOTES_MAX_HEIGHT = 220.dp
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UpdateAvailableDialog(
+    visible: Boolean,
     version: String,
     notes: String?,
     hazeState: HazeState,
@@ -93,51 +107,71 @@ fun UpdateAvailableDialog(
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
+    val shape = RoundedCornerShape(UPDATE_DIALOG_CORNER)
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SCRIM_COLOR)
-            // Tapping the scrim reads the same as Remind Me Later — nothing
-            // about this update is mandatory, so backing out of it should be as
-            // easy as getting into it. Mid-download it only closes the sheet;
-            // the download keeps going and the top-bar icon reopens this.
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)),
+        exit = fadeOut(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)),
+        modifier = modifier.fillMaxSize(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .width(ALERT_WIDTH)
-                .clip(shape)
+                .fillMaxSize()
                 .then(
                     if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                        Modifier.background(Color.Black.copy(alpha = 0.58f))
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
-                        )
+                        Modifier
+                            .optimizedHazeEffect(
+                                state = hazeState,
+                                style = HazeMaterials.ultraThin(Color.Black.copy(alpha = 0.48f)),
+                            )
+                            .background(Color.Black.copy(alpha = 0.32f))
                     },
                 )
-                // Swallows the tap before it reaches the scrim behind, so
-                // touching the card itself never dismisses it.
+                // Tapping the scrim reads the same as Remind Me Later — nothing
+                // about this update is mandatory, so backing out of it should be as
+                // easy as getting into it. Mid-download it only closes the sheet;
+                // the download keeps going and the top-bar icon reopens this.
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
-                    onClick = {},
+                    onClick = onDismiss,
                 ),
+            contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 19.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .animateEnterExit(
+                        enter = scaleIn(
+                            initialScale = 0.88f,
+                            animationSpec = spring(dampingRatio = 0.80f, stiffness = 380f),
+                        ),
+                        exit = scaleOut(
+                            targetScale = 0.93f,
+                            animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                        ),
+                    )
+                    .fillMaxWidth(0.88f)
+                    .widthIn(max = UPDATE_DIALOG_MAX_WIDTH)
+                    .clip(shape)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = if (reduceDynamicBlur) 1f else 0.90f))
+                    .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+                    // Swallows the tap before it reaches the scrim behind, so
+                    // touching the card itself never dismisses it.
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        onClick = {},
+                    ),
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                 Text(
                     text = stringResource(R.string.software_update),
                     style = MaterialTheme.typography.bodyLarge.copy(
@@ -259,6 +293,7 @@ fun UpdateAvailableDialog(
                     AlertRule()
                     AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
                 }
+            }
             }
         }
     }

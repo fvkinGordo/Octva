@@ -23,6 +23,12 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.EnterTransition
@@ -297,6 +303,7 @@ import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
+import com.music.bitchord.ui.components.glassContentColor
 import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceKind
@@ -954,27 +961,11 @@ private fun BitChordApp(
     val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
-    // The top bar's icon is the quiet, always-there nudge; this is the
-    // once-per-launch popup version of the same news. `updateDialogShown`
-    // rides out configuration changes on rememberSaveable so a rotation
-    // doesn't bring it back — only a fresh launch does.
-    var updateDialogShown by rememberSaveable { mutableStateOf(false) }
+    // The top bar's separate circular button is the quiet indicator for updates;
+    // the dialog only opens when the user explicitly taps it (never auto-popped).
     var showUpdateDialog by remember { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
-
-    /**
-     * The single gate both surfaces read, so the icon can't announce the update
-     * a beat before the popup does — they're one piece of news, and staggering
-     * them made the top bar look like it had caught something the app hadn't.
-     */
     val updateNotice = updateAvailable
-
-    LaunchedEffect(updateNotice) {
-        if (updateNotice != null && !updateDialogShown) {
-            updateDialogShown = true
-            showUpdateDialog = true
-        }
-    }
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val exploreState by viewModel.explore.collectAsStateWithLifecycle()
@@ -4217,6 +4208,18 @@ private fun BitChordApp(
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
                         accessory = null,
+                        // Separate circular update button beside the profile avatar on Home.
+                        leadingAction = if (
+                            route == null && detail == null && selectedTab == TAB_HOME && updateNotice != null
+                        ) {
+                            {
+                                UpdateAvailableAction(
+                                    version = updateNotice.version,
+                                    isDialogOpen = showUpdateDialog,
+                                    onClick = { showUpdateDialog = true },
+                                )
+                            }
+                        } else null,
                         actions = {
                             // This is intentionally scoped to Listen together: the
                             // round-trip time is meaningful while coordinating a
@@ -4275,16 +4278,6 @@ private fun BitChordApp(
                                             )
                                         }
                                     }
-                                }
-                            }
-                            // Only worth surfacing where there's room for it and it won't
-                            // be mistaken for a per-page action — Home, at rest.
-                            if (route == null && detail == null && selectedTab == TAB_HOME) {
-                                updateNotice?.let { update ->
-                                    UpdateAvailableAction(
-                                        version = update.version,
-                                        onClick = { showUpdateDialog = true },
-                                    )
                                 }
                             }
                             // None on Settings or the pages opened from it: those are
@@ -5981,10 +5974,15 @@ private fun BitChordApp(
             }
         }
 
-        // ---- Update available (once per launch; held until the welcome is done) ----
-        if (showUpdateDialog && onboardingComplete) {
+        // ---- Update available (opened on tap from the top bar's circular button) ----
+        if (onboardingComplete) {
             updateNotice?.let { update ->
-                UpdateDialogHost(update, hazeState, onClose = { showUpdateDialog = false })
+                UpdateDialogHost(
+                    visible = showUpdateDialog,
+                    update = update,
+                    hazeState = hazeState,
+                    onClose = { showUpdateDialog = false },
+                )
             }
         }
 
@@ -6911,12 +6909,14 @@ private fun Float?.orZero(): Float = this ?: 0f
  */
 @Composable
 private fun UpdateDialogHost(
+    visible: Boolean,
     update: AppUpdateChecker.UpdateInfo,
     hazeState: HazeState,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     UpdateAvailableDialog(
+        visible = visible,
         version = update.version,
         notes = update.notes,
         hazeState = hazeState,
@@ -6948,17 +6948,57 @@ private fun UpdateDialogHost(
 }
 
 /**
- * The top bar's update button. It is its own composable so that the download's
- * progress ticks only recompose this icon and not the whole screen: the state
- * is read here rather than in [BitChordApp].
+ * The top bar's standalone circular update button.
  *
- * While the APK downloads, the arrow becomes a ring that fills with the percent
- * done.
+ * Breathes gently in white while an update is waiting; when tapped (and while
+ * the update sheet is open) the arrow flips smoothly 180° downward to signal
+ * downloading. While the APK downloads, it shows a progress ring.
  */
 @Composable
-private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
+private fun UpdateAvailableAction(
+    version: String,
+    isDialogOpen: Boolean,
+    onClick: () -> Unit,
+) {
     val download by AppUpdateChecker.download.collectAsStateWithLifecycle()
     val downloading = download as? AppUpdateChecker.DownloadState.Downloading
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val iconTint = if (useLiquidGlass && !reduceDynamicBlur) {
+        glassContentColor()
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (isDialogOpen) 180f else 0f,
+        animationSpec = if (reduceAnimation) snap() else spring(dampingRatio = 0.72f, stiffness = 360f),
+        label = "updateArrowFlip",
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "updateBreath")
+    val breathScale by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "updateBreathScale",
+    )
+    val breathAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.58f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "updateBreathAlpha",
+    )
+
+    val breathing = !reduceAnimation && !isDialogOpen && downloading == null
+
     IconButton(onClick = onClick) {
         if (downloading != null) {
             val percent = (downloading.fraction * 100).toInt()
@@ -6967,25 +7007,27 @@ private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
                     progress = { downloading.fraction },
                     modifier = Modifier.size(26.dp),
                     strokeWidth = 2.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                    color = iconTint,
+                    trackColor = iconTint.copy(alpha = 0.22f),
                 )
                 Text(
                     text = "$percent",
                     fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = iconTint,
                 )
             }
         } else {
             Icon(
-                // An arrow rising out of a bar, not the
-                // little phone-with-an-arrow: at 24dp the
-                // handset outline is mush, and the glyph
-                // has to read as "newer version" rather
-                // than as "something about your device".
-                Icons.Rounded.Upgrade,
+                Icons.Rounded.ArrowUpward,
                 contentDescription = stringResource(R.string.update_available, version),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = iconTint,
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = arrowRotation
+                    val s = if (breathing) breathScale else 1f
+                    scaleX = s
+                    scaleY = s
+                    alpha = if (breathing) breathAlpha else 1f
+                },
             )
         }
     }

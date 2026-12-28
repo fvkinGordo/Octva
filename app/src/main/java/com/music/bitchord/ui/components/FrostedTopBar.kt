@@ -179,6 +179,12 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    /**
+     * Optional standalone circular action placed to the left of [actions] as
+     * its own separate circle (not merged into the actions pill) — used for
+     * the software update button beside the profile avatar.
+     */
+    leadingAction: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -332,6 +338,23 @@ fun FrostedTopBar(
                         AccessoryPill(content = accessory)
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
+                }
+                if (leadingAction != null) {
+                    if (useFloatingChrome) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(TOP_CONTROL_SIZE)
+                                .then(artworkPageSurface(shape = CircleShape, hazeState = backButtonHazeState)),
+                        ) {
+                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE) {
+                                leadingAction()
+                            }
+                        }
+                    } else {
+                        leadingAction()
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
                 if (useFloatingChrome) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
