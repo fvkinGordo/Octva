@@ -63,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
@@ -190,9 +191,11 @@ fun GlassNavBar(
     }
 
     // Capture synchronously on the frame we enter search whether the bar was
-    // collapsed inline (48dp circles). If so, expand the bar so the inline
-    // mini player morphs up into the normal mini player, while the search pill
-    // itself stays at the compact 48dp height.
+    // collapsed inline (48dp circles). If so:
+    // - Entering search expands the bar so the inline mini player morphs up into
+    //   the normal mini player while the search pill stays compact (48dp).
+    // - Leaving search returns straight back to the compact inline state so the
+    //   mini player compacts back down between the active tab icon and Search.
     var prevIsSearching by remember { mutableStateOf(isSearching) }
     var searchCompactHeight by remember { mutableStateOf(false) }
     if (isSearching != prevIsSearching) {
@@ -202,8 +205,10 @@ fun GlassNavBar(
         prevIsSearching = isSearching
     }
     LaunchedEffect(isSearching) {
-        if (isSearching && scrollConnection.isInline) {
-            scrollConnection.expand()
+        if (isSearching) {
+            if (scrollConnection.isInline) scrollConnection.expand()
+        } else if (searchCompactHeight) {
+            scrollConnection.inline()
         }
     }
     LaunchedEffect(searchProgress, isSearching) {
@@ -213,7 +218,9 @@ fun GlassNavBar(
     }
 
     val activeSearchHeight = if (searchCompactHeight) 48.dp else barHeight
-    val tabsRowHeightOverride = if (searchCompactHeight && searchProgress > 0.01f) 48.dp else null
+    // Only constrain the expanded tab row height while actively in compact search
+    // so ExpandedTabs never renders squished inside 48dp.
+    val tabsRowHeightOverride = if (isSearching && searchCompactHeight) 48.dp else null
 
     val searchTab = tabs.getOrNull(standaloneIndex)
 
@@ -364,6 +371,17 @@ fun GlassNavBar(
         // Morphing Liquid Glass search pill: sits directly over the tab row at BottomEnd,
         // expanding leftward to eat the tab pill and shrinking back to the circle on dismiss.
         if (searchProgress > 0.001f && searchTab != null) {
+            val clampedP = searchProgress.coerceIn(0f, 1f)
+            val compactEndInset = if (searchCompactHeight) {
+                lerp(INLINE_GUTTER - NAV_BAR_GUTTER, 0.dp, clampedP)
+            } else {
+                0.dp
+            }
+            val compactBottomLift = if (searchCompactHeight) {
+                lerp(INLINE_LIFT, 0.dp, clampedP)
+            } else {
+                0.dp
+            }
             MorphingSearchPill(
                 progress = searchProgress,
                 isSearching = isSearching,
@@ -383,7 +401,9 @@ fun GlassNavBar(
                 onDismissSearch = onDismissSearch,
                 contentColor = contentColor,
                 surfaceModifier = glassSurface(),
-                modifier = Modifier.align(Alignment.BottomEnd),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = compactEndInset, bottom = compactBottomLift),
             )
         }
     }

@@ -462,7 +462,12 @@ private fun SharedTransitionScope.InlineBar(
                 elevations = elevations,
                 animatedVisibilityScope = animatedVisibilityScope,
                 tabBarContentModifier = tabBarContentModifier,
-                modifier = Modifier
+                modifier = Modifier.graphicsLayer {
+                    if (tabsMorphProgress > 0f) {
+                        alpha = (1f - tabsMorphProgress * 1.6f).coerceIn(0f, 1f)
+                        translationX = -size.width * 0.4f * tabsMorphProgress
+                    }
+                }
             )
         }
 
@@ -491,6 +496,9 @@ private fun SharedTransitionScope.InlineBar(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
+                    .graphicsLayer {
+                        alpha = if (tabsMorphProgress > 0.001f) 0f else 1f
+                    }
             )
         }
     }
