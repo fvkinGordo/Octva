@@ -322,6 +322,7 @@ import com.music.bitchord.sharedui.resources.Res as SharedRes
 import com.music.bitchord.sharedui.resources.search_hint
 import com.music.bitchord.sharedui.resources.search_addons_hint
 import com.music.bitchord.sharedui.resources.search_library_hint
+import com.music.bitchord.ui.components.TopBarBrand
 import com.music.bitchord.ui.components.TopBarDownloadButton
 import com.music.bitchord.ui.components.optimizedHazeEffect
 import com.music.bitchord.ui.components.topBarContentPadding
@@ -3710,7 +3711,8 @@ private fun BitChordApp(
                                     listState = homeListState,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
-                                    title = stringResource(R.string.listen_now),
+                                    // Brand logo + seasonal cap + Replay live always-visible in FrostedTopBar.
+                                    title = null,
                                     signedIn = signedIn,
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                     onItemClick = { item, shelfTitle ->
@@ -4208,6 +4210,14 @@ private fun BitChordApp(
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
                         accessory = null,
+                        // Always-visible glass BitChord logo (+ holiday cap / New Year emblem) + Replay badge.
+                        leadingBrand = {
+                            TopBarBrand(
+                                hazeState = hazeState,
+                                replayYear = replayYearBadge,
+                                onSantaCapTap = playChristmas,
+                            )
+                        },
                         // Separate circular update button beside the profile avatar on Home.
                         leadingAction = if (
                             route == null && detail == null && selectedTab == TAB_HOME && updateNotice != null
