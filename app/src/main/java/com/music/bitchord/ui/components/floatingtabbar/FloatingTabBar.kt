@@ -466,8 +466,7 @@ private fun SharedTransitionScope.InlineBar(
                 modifier = Modifier.graphicsLayer {
                     val p = tabsMorphProgress.coerceIn(0f, 1f)
                     if (p > 0f) {
-                        alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
-                        translationX = -size.width * 0.4f * p
+                        alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
                     }
                 }
             )

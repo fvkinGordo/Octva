@@ -217,7 +217,12 @@ fun GlassNavBar(
         }
     }
     LaunchedEffect(searchProgress, isSearching) {
-        if (!isSearching && searchProgress <= 0.001f) {
+        if (!isSearching && searchProgress <= 0.001f && searchCompactHeight) {
+            // Wait for FloatingTabBar's AnimatedContent (ExpandedBar -> InlineBar,
+            // ~300ms) to finish unmounting ExpandedBar before flipping
+            // searchCompactHeight back to false; otherwise ExpandedTabs mounts
+            // for 1-2 frames during fadeOut and triggers a sharedElement snap.
+            kotlinx.coroutines.delay(180)
             searchCompactHeight = false
         }
     }
