@@ -1,19 +1,11 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +13,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -43,7 +36,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +58,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,8 +69,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
@@ -203,14 +199,31 @@ internal const val SQUASH = 0.5f
 /** Gap between the 4-tab pill and the standalone circular Search button. */
 internal val SPLIT_BAR_SPACING = 8.dp
 
-/** Height of the expanded bottom search pill, matching the 62dp tab bar. */
-internal val SEARCH_PILL_HEIGHT = 60.dp
+/** Fallback height of the expanded bottom search pill before the tab bar measures. */
+internal val SEARCH_PILL_HEIGHT = 62.dp
 
 /** Extra breathing room between the bottom search pill and the top of the IME. */
 internal val SEARCH_IME_LIFT = 10.dp
 
+/** Spring used when the Search circle expands to eat the tab pill and collapses back. */
+internal val SearchMorphSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 340f)
+
+/**
+ * Single surface that morphs seamlessly between the right-aligned circular
+ * Search button (`progress = 0f`) and the full-width bottom search pill
+ * (`progress = 1f`), anchored to the right edge at the exact height of the
+ * tab bar so it never shifts vertically.
+ */
 @Composable
-internal fun BottomSearchPill(
+internal fun MorphingSearchPill(
+    progress: Float,
+    isSearching: Boolean,
+    barHeight: Dp,
+    maxWidth: Dp,
+    searchIcon: ImageVector,
+    searchLabel: String,
+    searchIconTint: Color,
+    onCircleClick: () -> Unit,
     query: String,
     onQueryChange: (String) -> Unit,
     onSubmit: () -> Unit,
@@ -227,112 +240,148 @@ internal fun BottomSearchPill(
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptics = rememberHaptics()
 
-    LaunchedEffect(focusRequested) {
-        if (focusRequested) {
-            delay(60)
+    LaunchedEffect(focusRequested, isSearching) {
+        if (focusRequested && isSearching) {
+            delay(80)
             runCatching { focusRequester.requestFocus() }
             keyboardController?.show()
             onFocusHandled()
         }
     }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    val clamped = progress.coerceIn(0f, 1f)
+    val currentWidth = lerp(barHeight, maxWidth, clamped)
+    val circleIconAlpha = (1f - clamped * 2.5f).coerceIn(0f, 1f)
+    val fieldAlpha = ((clamped - 0.25f) / 0.75f).coerceIn(0f, 1f)
+
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .fillMaxWidth()
-            .height(SEARCH_PILL_HEIGHT)
+            .width(currentWidth)
+            .height(barHeight)
             .then(surfaceModifier)
-            .padding(horizontal = 8.dp),
+            .then(
+                if (!isSearching && clamped < 0.05f) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        onCircleClick()
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
-        IconButton(
-            onClick = {
-                haptics.play(Haptic.Select)
-                focusManager.clearFocus()
-                keyboardController?.hide()
-                onDismissSearch()
-            },
-            modifier = Modifier.size(44.dp),
-        ) {
+        if (circleIconAlpha > 0.01f) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = null,
-                tint = contentColor.copy(alpha = 0.85f),
-                modifier = Modifier.size(22.dp),
+                imageVector = searchIcon,
+                contentDescription = searchLabel,
+                tint = searchIconTint,
+                modifier = Modifier
+                    .size(TAB_ICON_SIZE)
+                    .graphicsLayer { alpha = circleIconAlpha },
             )
         }
 
-        Icon(
-            imageVector = Icons.Rounded.Search,
-            contentDescription = null,
-            tint = contentColor.copy(alpha = 0.7f),
-            modifier = Modifier
-                .size(20.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    if (query.isNotBlank()) {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        onSubmit()
-                    }
-                },
-        )
-
-        Spacer(Modifier.width(10.dp))
-
-        Box(
-            contentAlignment = Alignment.CenterStart,
-            modifier = Modifier.weight(1f),
-        ) {
-            if (query.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = contentColor.copy(alpha = 0.55f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = contentColor),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(
-                    onSearch = {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        onSubmit()
-                    },
-                ),
+        if (fieldAlpha > 0.01f) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
-        }
-
-        if (query.isNotEmpty()) {
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.Tick)
-                    onQueryChange("")
-                    runCatching { focusRequester.requestFocus() }
-                    keyboardController?.show()
-                },
-                modifier = Modifier.size(40.dp),
+                    .graphicsLayer { alpha = fieldAlpha }
+                    .padding(start = 18.dp, end = 6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = contentColor.copy(alpha = 0.75f),
-                    modifier = Modifier.size(20.dp),
+                    tint = contentColor.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            if (query.isNotBlank()) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                onSubmit()
+                            }
+                        },
                 )
+
+                Spacer(Modifier.width(10.dp))
+
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = contentColor.copy(alpha = 0.55f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = contentColor),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                onSubmit()
+                            },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                    )
+                }
+
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.Tick)
+                            onQueryChange("")
+                            runCatching { focusRequester.requestFocus() }
+                            keyboardController?.show()
+                        },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Cancel,
+                            contentDescription = null,
+                            tint = contentColor.copy(alpha = 0.6f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        onDismissSearch()
+                    },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        tint = contentColor.copy(alpha = 0.85f),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
-        } else {
-            Spacer(Modifier.width(8.dp))
         }
     }
 }
@@ -378,6 +427,13 @@ fun FloatingBottomBar(
     val currentSelectedIndex by rememberUpdatedState(pillSelectedIndex.coerceAtLeast(0))
 
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    var measuredBarHeightPx by remember { mutableIntStateOf(0) }
+    val barHeight = if (measuredBarHeightPx > 0) {
+        with(density) { measuredBarHeightPx.toDp() }
+    } else {
+        SEARCH_PILL_HEIGHT
+    }
+
     val gapPx = with(density) { 6.dp.toPx() }
     val n = pillTabs.size
 
@@ -426,6 +482,12 @@ fun FloatingBottomBar(
         if (pillSelectedIndex >= 0) lastHapticTab = pillSelectedIndex
     }
 
+    val searchProgress by animateFloatAsState(
+        targetValue = if (isSearching) 1f else 0f,
+        animationSpec = if (reduceAnimation) snap() else SearchMorphSpring,
+        label = "floatingBarSearchMorph",
+    )
+
     val navInsetsBottom = floatingBarInsets.asPaddingValues().calculateBottomPadding()
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val bottomPadding = if (isSearching && imeBottom > 0.dp) {
@@ -455,38 +517,128 @@ fun FloatingBottomBar(
     val glassTint = glassContentColor()
     val adaptiveTint = if (useGlass) glassTint else null
 
-    AnimatedContent(
-        targetState = isSearching,
-        transitionSpec = {
-            if (reduceAnimation) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else if (targetState) {
-                (expandHorizontally(
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
-                    expandFrom = Alignment.End,
-                ) + fadeIn(tween(180))) togetherWith (
-                    fadeOut(tween(140)) + shrinkHorizontally(
-                        animationSpec = tween(180),
-                        shrinkTowards = Alignment.Start,
-                    )
-                )
-            } else {
-                fadeIn(tween(180)) togetherWith (
-                    shrinkHorizontally(
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 400f),
-                        shrinkTowards = Alignment.End,
-                    ) + fadeOut(tween(140))
-                )
-            }
-        },
-        label = "floatingBarSearchMorph",
+    BoxWithConstraints(
         modifier = modifier
             .padding(horizontal = NAV_BAR_GUTTER)
             .padding(bottom = bottomPadding)
             .fillMaxWidth(),
-    ) { searching ->
-        if (searching) {
-            BottomSearchPill(
+    ) {
+        val fullWidth = maxWidth
+        val fullWidthPx = with(density) { fullWidth.toPx() }
+        val tabsPillAlpha = (1f - searchProgress * 1.6f).coerceIn(0f, 1f)
+
+        // Left 4-tab pill: slides and shrinks away to the left as the Search circle eats it.
+        if (tabsPillAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .width((fullWidth - barHeight - SPLIT_BAR_SPACING).coerceAtLeast(0.dp))
+                    .onSizeChanged { if (it.height > 0) measuredBarHeightPx = it.height }
+                    .graphicsLayer {
+                        alpha = tabsPillAlpha
+                        translationX = -fullWidthPx * 0.22f * searchProgress
+                        scaleX = 1f - 0.14f * searchProgress
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                    .then(surfaceModifier())
+                    .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
+            ) {
+                if (tabWidthPx > 0f && pillSelectedIndex >= 0) {
+                    Box(
+                        modifier = Modifier
+                            .width(with(density) { tabWidthPx.toDp() })
+                            .height(with(density) { rowSize.height.toDp() })
+                            .graphicsLayer {
+                                translationX = animatedPillOffset
+                                scaleX = 1f + lag * STRETCH
+                                scaleY = 1f - lag * STRETCH * SQUASH
+                            }
+                            .clip(pillShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { rowSize = it }
+                        .pointerInput(Unit) {
+                            var totalDrag = 0f
+                            var dragStartIndex = currentSelectedIndex
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    totalDrag = 0f
+                                    dragStartIndex = currentSelectedIndex
+                                },
+                                onDragCancel = { dragOffset = 0f },
+                                onDragEnd = {
+                                    val step = currentTabStepPx
+                                    if (step > 0f) {
+                                        val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                            .coerceIn(0f, currentLastIndex.toFloat())
+                                        val newIndex = absoluteIndexFloat.roundToInt()
+                                        if (newIndex != currentSelectedIndex) {
+                                            currentOnTabSelected(newIndex)
+                                        }
+                                    }
+                                    dragOffset = 0f
+                                },
+                                onHorizontalDrag = { _, delta ->
+                                    val step = currentTabStepPx
+                                    if (step <= 0f) return@detectHorizontalDragGestures
+                                    totalDrag += delta
+                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                        .coerceIn(0f, currentLastIndex.toFloat())
+                                    dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
+
+                                    val approxTab = absoluteIndexFloat.roundToInt()
+                                    if (approxTab != lastHapticTab) {
+                                        haptics.play(Haptic.Tick)
+                                        lastHapticTab = approxTab
+                                    }
+                                },
+                            )
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    pillTabs.forEachIndexed { index, tab ->
+                        BottomBarItem(
+                            tab = tab,
+                            selected = index == pillSelectedIndex,
+                            glassSpec = glassSpec,
+                            selectedTint = adaptiveTint,
+                            unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
+                            onClick = { onTabSelected(index) },
+                            onActiveTabTap = onActiveTabTap,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Right circular Search button that physically expands leftward into the full search pill.
+        if (searchTab != null) {
+            val searchSelected = selectedIndex == searchTabIndex
+            val searchTint by animateColorAsState(
+                targetValue = if (searchSelected) {
+                    adaptiveTint ?: MaterialTheme.colorScheme.primary
+                } else {
+                    adaptiveTint?.copy(alpha = 0.85f) ?: MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(200),
+                label = "searchCircleTint",
+            )
+            MorphingSearchPill(
+                progress = searchProgress,
+                isSearching = isSearching,
+                barHeight = barHeight,
+                maxWidth = fullWidth,
+                searchIcon = searchTab.icon,
+                searchLabel = searchTab.label,
+                searchIconTint = searchTint,
+                onCircleClick = { onTabSelected(searchTabIndex) },
                 query = searchQuery,
                 onQueryChange = onSearchQueryChange,
                 onSubmit = onSearchSubmit,
@@ -497,138 +649,8 @@ fun FloatingBottomBar(
                 onDismissSearch = onDismissSearch,
                 contentColor = adaptiveTint ?: MaterialTheme.colorScheme.onSurface,
                 surfaceModifier = surfaceModifier(),
+                modifier = Modifier.align(Alignment.BottomEnd),
             )
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(SPLIT_BAR_SPACING),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(surfaceModifier())
-                        .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
-                ) {
-                    if (tabWidthPx > 0f && pillSelectedIndex >= 0) {
-                        Box(
-                            modifier = Modifier
-                                .width(with(density) { tabWidthPx.toDp() })
-                                .height(with(density) { rowSize.height.toDp() })
-                                .graphicsLayer {
-                                    translationX = animatedPillOffset
-                                    // Around its own centre, so the indicator draws out
-                                    // both ways rather than growing a tail off one edge —
-                                    // a leading edge that ran ahead of the glyph it is
-                                    // meant to be behind would read as two things moving,
-                                    // not one thing stretching.
-                                    scaleX = 1f + lag * STRETCH
-                                    scaleY = 1f - lag * STRETCH * SQUASH
-                                }
-                                .clip(pillShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onSizeChanged { rowSize = it }
-                            .pointerInput(Unit) {
-                                // Every drag measures from the tab selected when it starts.
-                                // A stale index here measured them all from the tab the bar
-                                // first opened on: a drag right of it still landed, while
-                                // one to the left clamped back onto it and read as no change.
-                                var totalDrag = 0f
-                                var dragStartIndex = currentSelectedIndex
-                                detectHorizontalDragGestures(
-                                    onDragStart = {
-                                        totalDrag = 0f
-                                        dragStartIndex = currentSelectedIndex
-                                    },
-                                    onDragCancel = { dragOffset = 0f },
-                                    onDragEnd = {
-                                        val step = currentTabStepPx
-                                        if (step > 0f) {
-                                            val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                                .coerceIn(0f, currentLastIndex.toFloat())
-                                            val newIndex = absoluteIndexFloat.roundToInt()
-                                            if (newIndex != currentSelectedIndex) {
-                                                currentOnTabSelected(newIndex)
-                                            }
-                                        }
-                                        dragOffset = 0f
-                                    },
-                                    onHorizontalDrag = { _, delta ->
-                                        val step = currentTabStepPx
-                                        if (step <= 0f) return@detectHorizontalDragGestures
-                                        totalDrag += delta
-                                        val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                            .coerceIn(0f, currentLastIndex.toFloat())
-                                        dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
-
-                                        val approxTab = absoluteIndexFloat.roundToInt()
-                                        if (approxTab != lastHapticTab) {
-                                            haptics.play(Haptic.Tick)
-                                            lastHapticTab = approxTab
-                                        }
-                                    },
-                                )
-                            },
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        pillTabs.forEachIndexed { index, tab ->
-                            BottomBarItem(
-                                tab = tab,
-                                selected = index == pillSelectedIndex,
-                                glassSpec = glassSpec,
-                                selectedTint = adaptiveTint,
-                                unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
-                                onClick = { onTabSelected(index) },
-                                onActiveTabTap = onActiveTabTap,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-
-                if (searchTab != null) {
-                    val searchSelected = selectedIndex == searchTabIndex
-                    val searchTint by animateColorAsState(
-                        targetValue = if (searchSelected) {
-                            adaptiveTint ?: MaterialTheme.colorScheme.primary
-                        } else {
-                            adaptiveTint?.copy(alpha = 0.85f) ?: MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(200),
-                        label = "searchCircleTint",
-                    )
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .aspectRatio(1f)
-                            .then(surfaceModifier())
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) {
-                                haptics.play(Haptic.Select)
-                                onTabSelected(searchTabIndex)
-                            },
-                    ) {
-                        Icon(
-                            imageVector = searchTab.icon,
-                            contentDescription = searchTab.label,
-                            tint = searchTint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
-                    }
-                }
-            }
         }
     }
 }
