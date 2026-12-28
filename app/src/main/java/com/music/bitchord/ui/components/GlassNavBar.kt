@@ -63,7 +63,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
@@ -218,9 +217,10 @@ fun GlassNavBar(
     }
 
     val activeSearchHeight = if (searchCompactHeight) 48.dp else barHeight
-    // Only constrain the expanded tab row height while actively in compact search
-    // so ExpandedTabs never renders squished inside 48dp.
-    val tabsRowHeightOverride = if (isSearching && searchCompactHeight) 48.dp else null
+    // Reserve the exact height of the compact search pill + INLINE_LIFT while
+    // actively in compact search so ExpandedAccessory sits cleanly above it and
+    // ExpandedTabs never renders squished inside 48dp.
+    val tabsRowHeightOverride = if (isSearching && searchCompactHeight) 48.dp + INLINE_LIFT else null
 
     val searchTab = tabs.getOrNull(standaloneIndex)
 
@@ -370,23 +370,21 @@ fun GlassNavBar(
 
         // Morphing Liquid Glass search pill: sits directly over the tab row at BottomEnd,
         // expanding leftward to eat the tab pill and shrinking back to the circle on dismiss.
+        // Morphing Liquid Glass search pill:
+        // - Normal mode: spans fullWidth at BottomEnd, exact expanded bar height.
+        // - Compact mode: locked to the exact inline horizontal bounds
+        //   (INLINE_GUTTER on both sides) and exact inline vertical level
+        //   (INLINE_LIFT), so the two 48dp circles unite into the search pill
+        //   and separate back with 0px horizontal or vertical shift.
         if (searchProgress > 0.001f && searchTab != null) {
-            val clampedP = searchProgress.coerceIn(0f, 1f)
-            val compactEndInset = if (searchCompactHeight) {
-                lerp(INLINE_GUTTER - NAV_BAR_GUTTER, 0.dp, clampedP)
-            } else {
-                0.dp
-            }
-            val compactBottomLift = if (searchCompactHeight) {
-                lerp(INLINE_LIFT, 0.dp, clampedP)
-            } else {
-                0.dp
-            }
+            val compactHorizontalInset = if (searchCompactHeight) INLINE_GUTTER - NAV_BAR_GUTTER else 0.dp
+            val compactBottomLift = if (searchCompactHeight) INLINE_LIFT else 0.dp
+            val morphMaxWidth = (fullWidth - compactHorizontalInset * 2).coerceAtLeast(activeSearchHeight)
             MorphingSearchPill(
                 progress = searchProgress,
                 isSearching = isSearching,
                 barHeight = activeSearchHeight,
-                maxWidth = fullWidth,
+                maxWidth = morphMaxWidth,
                 searchIcon = searchTab.icon,
                 searchLabel = searchTab.label,
                 searchIconTint = contentColor,
@@ -403,7 +401,7 @@ fun GlassNavBar(
                 surfaceModifier = glassSurface(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = compactEndInset, bottom = compactBottomLift),
+                    .padding(end = compactHorizontalInset, bottom = compactBottomLift),
             )
         }
     }
