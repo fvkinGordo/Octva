@@ -217,10 +217,12 @@ fun GlassNavBar(
     }
 
     val activeSearchHeight = if (searchCompactHeight) 48.dp else barHeight
-    // Reserve the exact height of the compact search pill + INLINE_LIFT while
-    // actively in compact search so ExpandedAccessory sits cleanly above it and
-    // ExpandedTabs never renders squished inside 48dp.
-    val tabsRowHeightOverride = if (isSearching && searchCompactHeight) 48.dp + INLINE_LIFT else null
+    val compactBottomLift = if (searchCompactHeight && !isImeVisible) INLINE_LIFT else 0.dp
+    // When entering search from the compact inline bar, hide ExpandedTabs and
+    // ExpandedStandaloneTab completely so their sharedElement transitions never
+    // flash the expanded 4-tab bar behind the compact 48dp search pill.
+    val hideTabsRowInExpanded = searchCompactHeight
+    val expandedTabsRowReservedHeight = if (searchCompactHeight) 48.dp + compactBottomLift else null
 
     val searchTab = tabs.getOrNull(standaloneIndex)
 
@@ -310,7 +312,8 @@ fun GlassNavBar(
             },
             mergeStandaloneWhenExpanded = false,
             tabsMorphProgress = searchProgress,
-            tabsRowHeightOverride = tabsRowHeightOverride,
+            hideTabsRowInExpanded = hideTabsRowInExpanded,
+            expandedTabsRowReservedHeight = expandedTabsRowReservedHeight,
         ) {
             tabs.forEachIndexed { index, tab ->
                 val isSelected = index == selectedIndex
@@ -368,17 +371,14 @@ fun GlassNavBar(
             }
         }
 
-        // Morphing Liquid Glass search pill: sits directly over the tab row at BottomEnd,
-        // expanding leftward to eat the tab pill and shrinking back to the circle on dismiss.
         // Morphing Liquid Glass search pill:
         // - Normal mode: spans fullWidth at BottomEnd, exact expanded bar height.
         // - Compact mode: locked to the exact inline horizontal bounds
         //   (INLINE_GUTTER on both sides) and exact inline vertical level
-        //   (INLINE_LIFT), so the two 48dp circles unite into the search pill
-        //   and separate back with 0px horizontal or vertical shift.
+        //   (INLINE_LIFT when keyboard is closed), so the two 48dp circles unite
+        //   into the search pill and separate back with 0px shift.
         if (searchProgress > 0.001f && searchTab != null) {
             val compactHorizontalInset = if (searchCompactHeight) INLINE_GUTTER - NAV_BAR_GUTTER else 0.dp
-            val compactBottomLift = if (searchCompactHeight) INLINE_LIFT else 0.dp
             val morphMaxWidth = (fullWidth - compactHorizontalInset * 2).coerceAtLeast(activeSearchHeight)
             MorphingSearchPill(
                 progress = searchProgress,
