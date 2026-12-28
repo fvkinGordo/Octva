@@ -102,7 +102,13 @@ internal val PILL_INSET = 4.dp
  * The tab bar's margin at either side of the screen: Apple's is 19pt, wider
  * than the page's own [BAR_GUTTER].
  */
-internal val NAV_BAR_GUTTER = 19.dp
+internal val NAV_BAR_GUTTER = 14.dp
+
+/** Horizontal gap between individual tabs inside the 4-tab pill. */
+internal val TAB_ITEM_SPACING = 2.dp
+
+/** Vertical padding inside each tab when showing icons only (keeps pill sleek & centered). */
+internal val TAB_VERTICAL_PADDING_ICONS_ONLY = 11.dp
 
 /**
  * How far above [floatingBarInsets] the bar sits: on a gesture inset of 15dp
@@ -147,10 +153,10 @@ internal val TAB_ICON_LABEL_GAP = 1.dp
  */
 internal val TAB_ICON_SIZE = 28.dp
 
-/** A tab's label: Apple's 10pt, letter-spaced as SF Pro Text sets it. */
+/** A tab's label: tuned so 4 tabs (including "Biblioteca") fit cleanly without clipping. */
 @Composable
 internal fun tabLabelStyle(): TextStyle =
-    MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.5.sp)
+    MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.1.sp)
 
 /**
  * The spring the selection indicator and the tab glyphs both travel on.
@@ -417,6 +423,7 @@ fun FloatingBottomBar(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val labelMode by AppSettings.navBarLabelMode.collectAsStateWithLifecycle()
     // The glass settle is exactly the motion "reduce animation" promises to
     // drop — snapping both the indicator's travel and the glyph's pop to
     // their target leaves the tap itself instant rather than eased.
@@ -440,7 +447,7 @@ fun FloatingBottomBar(
         SEARCH_PILL_HEIGHT
     }
 
-    val gapPx = with(density) { 6.dp.toPx() }
+    val gapPx = with(density) { TAB_ITEM_SPACING.toPx() }
     val n = pillTabs.size
 
     // With weight(1f) + spacedBy(gap):
@@ -605,13 +612,14 @@ fun FloatingBottomBar(
                                 },
                             )
                         },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(TAB_ITEM_SPACING),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     pillTabs.forEachIndexed { index, tab ->
                         BottomBarItem(
                             tab = tab,
                             selected = index == pillSelectedIndex,
+                            labelMode = labelMode,
                             glassSpec = glassSpec,
                             selectedTint = adaptiveTint,
                             unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
@@ -665,6 +673,7 @@ fun FloatingBottomBar(
 private fun BottomBarItem(
     tab: BottomTab,
     selected: Boolean,
+    labelMode: AppSettings.NavBarLabelMode,
     glassSpec: AnimationSpec<Float>,
     onClick: () -> Unit,
     onActiveTabTap: () -> Unit,
@@ -690,9 +699,14 @@ private fun BottomBarItem(
         animationSpec = tween(200),
         label = "tabTint",
     )
+    val iconsOnly = labelMode == AppSettings.NavBarLabelMode.ICONS_ONLY
+    val showLabel = labelMode == AppSettings.NavBarLabelMode.ALWAYS ||
+        (labelMode == AppSettings.NavBarLabelMode.SELECTED_ONLY && selected)
+    val verticalPadding = if (iconsOnly) TAB_VERTICAL_PADDING_ICONS_ONLY else TAB_VERTICAL_PADDING
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
             .clickable(
@@ -706,7 +720,7 @@ private fun BottomBarItem(
                 }
                 onClick()
             }
-            .padding(vertical = TAB_VERTICAL_PADDING),
+            .padding(vertical = verticalPadding),
     ) {
         Icon(
             imageVector = tab.icon,
@@ -719,13 +733,16 @@ private fun BottomBarItem(
                     scaleY = scale
                 },
         )
-        Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
-        Text(
-            text = tab.label,
-            style = tabLabelStyle(),
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (showLabel) {
+            Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
+            Text(
+                text = tab.label,
+                style = tabLabelStyle(),
+                color = tint,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

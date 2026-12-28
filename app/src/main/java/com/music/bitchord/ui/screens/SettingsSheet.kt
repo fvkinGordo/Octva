@@ -264,6 +264,7 @@ fun SettingsScreen(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val navBarLabelMode by AppSettings.navBarLabelMode.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
@@ -1369,6 +1370,20 @@ fun SettingsScreen(
                         onCheckedChange = AppSettings::setProgressiveBlur,
                     )
                 }
+            }
+            val navBarLabelsTitle = stringResource(R.string.nav_bar_labels)
+            row(navBarLabelsTitle, "dock", "tabs", "icons", "labels", "barra", "iconos") {
+                SettingsRow(icon = SfIcons.Appearance, title = navBarLabelsTitle)
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.nav_bar_labels_always),
+                        stringResource(R.string.nav_bar_labels_selected),
+                        stringResource(R.string.nav_bar_labels_icons_only),
+                    ),
+                    selectedIndex = AppSettings.NavBarLabelMode.entries.indexOf(navBarLabelMode),
+                    onSelect = { AppSettings.setNavBarLabelMode(AppSettings.NavBarLabelMode.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
             }
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps

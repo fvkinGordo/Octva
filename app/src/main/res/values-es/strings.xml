@@ -237,6 +237,10 @@
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Cristal refractante real en la barra de navegación flotante. Solo Android 12+; usa más GPU.</string>
     <string name="liquid_glass_unavailable">Requiere Android 12 o posterior</string>
+    <string name="nav_bar_labels">Estilo de la barra inferior</string>
+    <string name="nav_bar_labels_always">Con texto</string>
+    <string name="nav_bar_labels_selected">Solo activa</string>
+    <string name="nav_bar_labels_icons_only">Solo íconos</string>
     <string name="full_screen_cover_art">Portada a pantalla completa</string>
     <string name="animated_cover_art">Portada animada</string>
     <string name="lock_screen_player">Reproductor en la pantalla de bloqueo</string>

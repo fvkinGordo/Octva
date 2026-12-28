@@ -146,6 +146,8 @@ fun GlassNavBar(
     val unselectedColor = contentColor.copy(alpha = 0.65f)
     val haptics = rememberHaptics()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val labelMode by AppSettings.navBarLabelMode.collectAsStateWithLifecycle()
+    val iconsOnly = labelMode == AppSettings.NavBarLabelMode.ICONS_ONLY
 
     // The tab content lambdas below are captured once per contentKey and held
     // until it changes, so a click handler that reached back to this call's
@@ -309,7 +311,10 @@ fun GlassNavBar(
             ),
             sizes = FloatingTabBarDefaults.sizes(
                 tabBarContentPadding = PaddingValues(PILL_INSET),
-                tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
+                tabExpandedContentPadding = PaddingValues(
+                    vertical = if (iconsOnly) TAB_VERTICAL_PADDING_ICONS_ONLY else TAB_VERTICAL_PADDING,
+                ),
+                tabSpacing = TAB_ITEM_SPACING,
                 componentSpacing = SPLIT_BAR_SPACING,
                 inlineComponentSpacing = INLINE_SPACING,
                 inlineBarPadding = PaddingValues(
@@ -318,8 +323,8 @@ fun GlassNavBar(
                     bottom = INLINE_LIFT,
                 ),
             ),
-            contentKey = remember(selectedIndex, tabs, contentColor) {
-                listOf(selectedIndex, tabs, contentColor)
+            contentKey = remember(selectedIndex, tabs, contentColor, labelMode) {
+                listOf(selectedIndex, tabs, contentColor, labelMode)
             },
             mergeStandaloneWhenExpanded = false,
             tabsMorphProgress = searchProgress,
@@ -345,21 +350,26 @@ fun GlassNavBar(
                         modifier = Modifier.size(TAB_ICON_SIZE),
                     )
                 }
+                val showLabel = labelMode == AppSettings.NavBarLabelMode.ALWAYS ||
+                    (labelMode == AppSettings.NavBarLabelMode.SELECTED_ONLY && isSelected)
                 val title = @Composable {
-                    Text(
-                        text = tab.label,
-                        style = tabLabelStyle(),
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                    )
+                    if (showLabel) {
+                        Text(
+                            text = tab.label,
+                            style = tabLabelStyle(),
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                        )
+                    }
                 }
                 if (index == standaloneIndex) {
                     standaloneTab(
                         key = index,
                         icon = {
-                            val minExpandedPx = with(density) { 54.dp.roundToPx() }
+                            val minExpandedPx = with(density) { 52.dp.roundToPx() }
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
