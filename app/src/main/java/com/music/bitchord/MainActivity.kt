@@ -4063,15 +4063,11 @@ private fun BitChordApp(
                                     onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                     onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                     replay = {
-                                        LibraryReplayEntry(
-                                            cards = replayCards,
-                                            loading = replay.loading,
-                                            holder = account?.name.orEmpty(),
-                                            memberSince = replay.memberSince,
-                                            onOpenReplay = { page ->
-                                                replayLandingPage = page
-                                                navigator.push(AppRoute.Replay)
-                                            },
+                                        val pinnedItems by AppSettings.pinnedItems.collectAsStateWithLifecycle()
+                                        com.music.bitchord.ui.components.LibraryPinnedMosaic(
+                                            items = pinnedItems,
+                                            onItemClick = onLibraryItemClick,
+                                            onItemLongPress = onBrowseLongPress,
                                         )
                                     },
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
@@ -5637,12 +5633,15 @@ private fun BitChordApp(
             // "local:all", …) are neither.
             val downloadable = remote ||
                 target.browseId?.startsWith("local:playlist:sp_local_") == true
-            val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
-            // Device playlists and directories have nowhere on the Library
-            // page to be pinned to that would still mean anything off-device.
+            val pinnedItems by AppSettings.pinnedItems.collectAsStateWithLifecycle()
+            // Allow pinning both albums and playlists (remote or user/imported),
+            // excluding system folders like Downloads, Local Music, and Cache.
             val pinnableId = target.browseId?.takeIf {
-                target.type == BrowseType.PLAYLIST &&
-                    !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
+                (target.type == BrowseType.PLAYLIST || target.type == BrowseType.ALBUM) &&
+                    !it.startsWith(LocalGroups.PREFIX) &&
+                    it != "local:downloads" &&
+                    it != "local:all" &&
+                    it != "local:cache"
             }
             // One of the offline player's own playlists, which are the user's
             // to rename and delete — all but Liked, which is the app's.
@@ -5748,11 +5747,20 @@ private fun BitChordApp(
                             browseActions = null
                         }
                     },
-                isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
+                isPinned = pinnableId != null && pinnedItems.any { it.browseId == pinnableId },
                 onTogglePin = pinnableId?.let { id ->
                     {
-                        val nowPinned = AppSettings.togglePinnedPlaylist(id)
-                        if (!nowPinned && id !in pinnedPlaylists) {
+                        val wasPinned = pinnedItems.any { it.browseId == id }
+                        val nowPinned = AppSettings.togglePinnedItem(
+                            com.music.bitchord.data.model.PinnedLibraryItem(
+                                browseId = id,
+                                title = target.title,
+                                subtitle = target.subtitle,
+                                thumbnailUrl = target.thumbnailUrl,
+                                type = target.type,
+                            ),
+                        )
+                        if (!nowPinned && !wasPinned) {
                             Toast.makeText(
                                 context,
                                 context.getString(

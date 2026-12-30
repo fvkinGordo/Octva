@@ -377,7 +377,9 @@
     <string name="couldnt_load_tracks">No se pudieron cargar estas canciones</string>
     <string name="christmas_playlist">Éxitos navideños</string>
     <string name="wifi_only_download_refusal">Las descargas están limitadas a Wi-Fi. Desactiva esa opción en Ajustes para usar datos móviles.</string>
-    <string name="pinned_playlist_limit">Solo se pueden fijar %1$d playlists</string>
+    <string name="pinned_playlist_limit">Solo se pueden anclar hasta %1$d elementos</string>
+    <string name="library_pinned_title">Anclados</string>
+    <string name="library_pinned_empty_hint">Mantené presionado cualquier álbum o playlist para anclarlo acá</string>
     <string name="downloaded_playlist">Playlist descargada</string>
     <string name="library_sign_in_description">Inicia sesión en tu cuenta de Google para ver tus canciones favoritas, playlists e historial de YouTube Music.</string>
     <string name="downloads_progress">Descargas · %1$d%%</string>

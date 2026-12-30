@@ -513,6 +513,17 @@ fun SettingsScreen(
                         onClick = onAccountScrobbling,
                     )
                 }
+                // Replay lives here under the profile icon so Library stays
+                // dedicated to pinned albums/playlists and saved collections.
+                val replayTitle = stringResource(R.string.replay)
+                row(replayTitle, "stats", "history", "wrapped") {
+                    SettingsRow(
+                        icon = SfIcons.BarChart,
+                        title = replayTitle,
+                        subtitle = stringResource(R.string.replay_subtitle),
+                        onClick = onOpenReplay,
+                    )
+                }
                 // Sits with the account rather than with Playback: a party is up to
                 // five signed-in people, and being signed in is the whole of what
                 // the row needs before it will do anything.

@@ -488,6 +488,23 @@ data class ShelfItem(
     val isVideo: Boolean = false,
 )
 
+/** An album or playlist pinned to the Apple Music-style mosaic at the top of Library. */
+data class PinnedLibraryItem(
+    val browseId: String,
+    val title: String,
+    val subtitle: String,
+    val thumbnailUrl: String?,
+    val type: BrowseType,
+) {
+    fun toShelfItem(): ShelfItem = ShelfItem(
+        title = title,
+        subtitle = subtitle,
+        thumbnailUrl = thumbnailUrl,
+        videoId = null,
+        browseId = browseId,
+    )
+}
+
 /**
  * A "Mixed for you" card and its English title, which is what says what kind
  * of mix it is whatever language [item] is shown in — see

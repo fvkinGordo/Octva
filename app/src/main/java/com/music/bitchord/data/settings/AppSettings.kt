@@ -931,8 +931,11 @@ object AppSettings {
      */
     val pinnedPlaylists = MutableStateFlow<List<String>>(emptyList())
 
-    /** How many playlists [pinnedPlaylists] can hold at once. */
-    const val MAX_PINNED_PLAYLISTS = 5
+    /** Rich albums and playlists pinned to the Library's top mosaic, in pin order. */
+    val pinnedItems = MutableStateFlow<List<com.music.bitchord.data.model.PinnedLibraryItem>>(emptyList())
+
+    /** How many albums/playlists can be pinned at once (3x2 Apple Music mosaic). */
+    const val MAX_PINNED_PLAYLISTS = 6
 
     // ── Scrobbling ──────────────────────────────────────────────────────
 
@@ -1472,6 +1475,7 @@ object AppSettings {
             webdavPassword.value,
         )
         pinnedPlaylists.value = readPinnedPlaylists()
+        pinnedItems.value = readPinnedItems()
         dropDiscordLoginFromAndroidIdentity()
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
@@ -2726,6 +2730,64 @@ object AppSettings {
         return browseId in updated
     }
 
+    /**
+     * Pins or unpins an album or playlist for the Library's top mosaic,
+     * returning whether it is pinned afterwards. Keeps [pinnedPlaylists] in sync.
+     */
+    fun togglePinnedItem(item: com.music.bitchord.data.model.PinnedLibraryItem): Boolean {
+        val current = pinnedItems.value
+        val exists = current.any { it.browseId == item.browseId }
+        val updated = when {
+            exists -> current.filterNot { it.browseId == item.browseId }
+            current.size >= MAX_PINNED_PLAYLISTS -> return false
+            else -> current + item
+        }
+        pinnedItems.value = updated
+        writePinnedItems(updated)
+        val playlistIds = updated
+            .filter { it.type == com.music.bitchord.data.model.BrowseType.PLAYLIST }
+            .map { it.browseId }
+        pinnedPlaylists.value = playlistIds
+        prefs.edit().putString(KEY_PINNED_PLAYLISTS, playlistIds.joinToString(",")).apply()
+        return !exists
+    }
+
+    private fun writePinnedItems(items: List<com.music.bitchord.data.model.PinnedLibraryItem>) {
+        val array = org.json.JSONArray()
+        items.forEach { item ->
+            array.put(
+                org.json.JSONObject().apply {
+                    put("browseId", item.browseId)
+                    put("title", item.title)
+                    put("subtitle", item.subtitle)
+                    if (item.thumbnailUrl != null) put("thumbnailUrl", item.thumbnailUrl)
+                    put("type", item.type.name)
+                },
+            )
+        }
+        prefs.edit().putString(KEY_PINNED_ITEMS, array.toString()).apply()
+    }
+
+    private fun readPinnedItems(): List<com.music.bitchord.data.model.PinnedLibraryItem> {
+        val raw = prefs.getString(KEY_PINNED_ITEMS, null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val id = obj.optString("browseId").takeIf { it.isNotBlank() } ?: continue
+                    val title = obj.optString("title")
+                    val subtitle = obj.optString("subtitle")
+                    val thumb = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() }
+                    val type = runCatching {
+                        com.music.bitchord.data.model.BrowseType.valueOf(obj.optString("type", "PLAYLIST"))
+                    }.getOrDefault(com.music.bitchord.data.model.BrowseType.PLAYLIST)
+                    add(com.music.bitchord.data.model.PinnedLibraryItem(id, title, subtitle, thumb, type))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private fun readDetailSongSorts(): Map<String, SongSort> =
         prefs.getString(KEY_DETAIL_SONG_SORTS, null)
             ?.split(",")
@@ -3023,6 +3085,7 @@ object AppSettings {
     private const val KEY_PROXY_USERNAME = "proxy_username"
     private const val KEY_PROXY_PASSWORD = "proxy_password"
     private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
+    private const val KEY_PINNED_ITEMS = "pinned_library_items"
 
     private const val KEY_LASTFM_ENABLED = "lastfm_enabled"
     private const val KEY_LASTFM_USERNAME = "lastfm_username"
