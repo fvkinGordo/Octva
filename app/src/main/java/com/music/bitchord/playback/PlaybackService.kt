@@ -2257,7 +2257,8 @@ class PlaybackService : MediaLibraryService() {
                 mediaId?.let {
                     StreamContainer.served(it, resolvedUrl)
                     if (reopenManifests && DirectSourceGate.isActive() &&
-                        dataSpec.uri.scheme == "bitchord" && dataSpec.uri.host == "watch" &&
+                        dataSpec.uri.scheme == "bitchord" &&
+                        (dataSpec.uri.host == "watch" || dataSpec.uri.host == "source") &&
                         QualityUpgrade.cacheTag(dataSpec.uri) == null &&
                         !StreamContainer.hasManifestReopenMarker(dataSpec.uri.toString()) &&
                         StreamContainer.isManifest(resolvedUrl)

@@ -120,7 +120,7 @@ class TidalSource(
                 null
             } ?: return@withContext null
 
-            ProxyRouter.rememberStreamHost(config.id, resolved.url)
+            ProxyRouter.rememberStreamHost(config.id, resolved.upstreamUrl ?: resolved.url)
             SourceStream(
                 url = resolved.url,
                 format = resolved.format,

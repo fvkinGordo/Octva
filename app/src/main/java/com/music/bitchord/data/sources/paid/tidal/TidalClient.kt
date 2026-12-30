@@ -15,6 +15,9 @@ import com.music.bitchord.data.sources.paid.text
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okio.Source
+import okio.source
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -43,6 +46,7 @@ internal data class TidalResolvedStream(
     val url: String,
     val format: StreamFormat,
     val belowRequest: Boolean = false,
+    val upstreamUrl: String? = null,
 )
 
 internal class TidalAuthExpiredException : IOException("Tidal session expired or invalid")
@@ -181,17 +185,16 @@ internal class TidalClient {
                 val analysis = TidalDash.analyze(xml, null)
                 val rep = TidalDash.best(analysis, TidalDash.CodecKind.EC3)
                 if (rep != null) {
-                    val url = assembleDashStream(rep, codec = "eac3")
-                    if (url != null) {
-                        return TidalResolvedStream(
-                            url = url,
-                            format = StreamFormat(
-                                codec = "eac3-joc",
-                                kbps = rep.bandwidth?.let { (it / 1000L).toInt() },
-                                sampleRateHz = rep.sampleRate ?: 48_000,
-                            ),
-                        )
-                    }
+                    val url = registerDashManifest(xml)
+                    return TidalResolvedStream(
+                        url = url,
+                        format = StreamFormat(
+                            codec = "eac3-joc",
+                            kbps = rep.bandwidth?.let { (it / 1000L).toInt() },
+                            sampleRateHz = rep.sampleRate ?: 48_000,
+                        ),
+                        upstreamUrl = rep.initUrl ?: rep.mediaUrls.firstOrNull(),
+                    )
                 }
             }
             if (outcome.permanent || outcome.noAtmos) {
@@ -230,19 +233,18 @@ internal class TidalClient {
                 val analysis = TidalDash.analyze(xml, null)
                 val rep = TidalDash.best(analysis, TidalDash.CodecKind.FLAC)
                 if (rep != null) {
-                    val url = assembleDashStream(rep, codec = "flac")
-                    if (url != null) {
-                        val rate = rep.sampleRate ?: TidalDash.DEFAULT_RATE
-                        val depth = rep.bitDepth ?: if (rate > 48_000) 24 else 16
-                        return TidalResolvedStream(
-                            url = url,
-                            format = StreamFormat(
-                                codec = "flac",
-                                sampleRateHz = rate,
-                                bitDepth = depth,
-                            ),
-                        )
-                    }
+                    val url = registerDashManifest(xml)
+                    val rate = rep.sampleRate ?: TidalDash.DEFAULT_RATE
+                    val depth = rep.bitDepth ?: if (rate > 48_000) 24 else 16
+                    return TidalResolvedStream(
+                        url = url,
+                        format = StreamFormat(
+                            codec = "flac",
+                            sampleRateHz = rate,
+                            bitDepth = depth,
+                        ),
+                        upstreamUrl = rep.initUrl ?: rep.mediaUrls.firstOrNull(),
+                    )
                 }
             }
         }
@@ -272,25 +274,24 @@ internal class TidalClient {
             else if (granted.equals("HIGH", true) || granted.equals("LOW", true)) TidalDash.CodecKind.AAC
             else TidalDash.CodecKind.FLAC
 
+            val virtualUrl = registerDashManifest(manifest)
+            val upstream = rep.initUrl ?: rep.mediaUrls.firstOrNull()
             return when (kind) {
                 TidalDash.CodecKind.FLAC -> {
-                    val virtualUrl = assembleDashStream(rep, codec = "flac") ?: return PlaybackAttempt(null, resp.status)
                     val rate = rep.sampleRate ?: TidalDash.DEFAULT_RATE
                     val depth = rep.bitDepth ?: if (rate > 48_000) 24 else 16
                     PlaybackAttempt(
-                        TidalResolvedStream(virtualUrl, StreamFormat(codec = "flac", sampleRateHz = rate, bitDepth = depth)),
+                        TidalResolvedStream(virtualUrl, StreamFormat(codec = "flac", sampleRateHz = rate, bitDepth = depth), upstreamUrl = upstream),
                         resp.status,
                     )
                 }
                 TidalDash.CodecKind.EC3 -> {
-                    val virtualUrl = assembleDashStream(rep, codec = "eac3") ?: return PlaybackAttempt(null, resp.status)
                     PlaybackAttempt(
-                        TidalResolvedStream(virtualUrl, StreamFormat(codec = "eac3-joc", sampleRateHz = rep.sampleRate ?: 48_000)),
+                        TidalResolvedStream(virtualUrl, StreamFormat(codec = "eac3-joc", sampleRateHz = rep.sampleRate ?: 48_000), upstreamUrl = upstream),
                         resp.status,
                     )
                 }
                 else -> {
-                    val virtualUrl = assembleDashStream(rep, codec = "mp4") ?: return PlaybackAttempt(null, resp.status)
                     PlaybackAttempt(
                         TidalResolvedStream(
                             virtualUrl,
@@ -300,6 +301,7 @@ internal class TidalClient {
                                 sampleRateHz = rep.sampleRate ?: 44_100,
                                 bitDepth = if (kind == TidalDash.CodecKind.ALAC) rep.bitDepth else null,
                             ),
+                            upstreamUrl = upstream,
                         ),
                         resp.status,
                     )
@@ -375,6 +377,27 @@ internal class TidalClient {
                 .decode(ByteBuffer.wrap(bytes))
                 .toString()
         }.getOrNull()
+    }
+
+    /**
+     * Registers Tidal's native MPEG-DASH MPD manifest in [NativeStreamRegistry] under a `.mpd`
+     * virtual URL so Media3's `DashMediaSource` handles playback, exact duration, instant
+     * segment-level seeking, Dolby Atmos (`ec-3`), and Hi-Res FLAC (`dfLa`) natively — without
+     * assembling a concatenated fMP4/FLAC temp file that loses seekability or duration.
+     */
+    private fun registerDashManifest(xml: String): String {
+        val bytes = xml.toByteArray(Charsets.UTF_8)
+        val provider = object : NativeStreamRegistry.StreamProvider {
+            override val contentType: String = "application/dash+xml"
+            override fun totalLength(): Long = bytes.size.toLong()
+            override fun open(startOffset: Long, length: Long): Source {
+                val start = startOffset.coerceIn(0L, bytes.size.toLong()).toInt()
+                val remaining = bytes.size - start
+                val len = if (length < 0L) remaining else length.coerceAtMost(remaining.toLong()).toInt()
+                return ByteArrayInputStream(bytes, start, len).source()
+            }
+        }
+        return NativeStreamRegistry.register("mpd", provider)
     }
 
     /**
