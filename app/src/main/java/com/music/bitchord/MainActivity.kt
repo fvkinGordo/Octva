@@ -3315,6 +3315,33 @@ private fun BitChordApp(
                                     onPlaySong = { song ->
                                         playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
                                     },
+                                    onPlaySongs = { songs, shuffle ->
+                                        if (songs.isNotEmpty()) {
+                                            if (shuffle) {
+                                                QueueShuffle.enableForNextQueue()
+                                                play(songs, songs.indices.random())
+                                            } else {
+                                                QueueShuffle.disableForNextQueue()
+                                                play(songs, 0)
+                                            }
+                                        }
+                                    },
+                                    onSavePlaylist = { title, songs ->
+                                        if (songs.isNotEmpty()) {
+                                            viewModel.createPlaylistWithVideoIds(
+                                                title = title,
+                                                privacy = com.music.bitchord.data.model.PlaylistPrivacy.PRIVATE,
+                                                videoIds = songs.map { it.videoId },
+                                                songs = songs,
+                                            ) { _, savedTitle, _ ->
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.replay_playlist_saved, savedTitle),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                    },
                                     // Pushed over Replay, so back returns to it.
                                     onOpenArtist = { id, name ->
                                         openByName(id, name, null, BrowseType.ARTIST)
@@ -4482,6 +4509,20 @@ private fun BitChordApp(
                                     },
                                     onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
                                 )
+                            }
+                            if (route == AppRoute.Replay) {
+                                IconButton(
+                                    onClick = {
+                                        replaySharePage = null
+                                        showReplayShare = true
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.IosShare,
+                                        contentDescription = stringResource(R.string.share),
+                                        tint = Color.White,
+                                    )
+                                }
                             }
                         },
                     )

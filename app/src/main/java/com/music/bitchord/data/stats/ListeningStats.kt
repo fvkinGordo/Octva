@@ -368,6 +368,30 @@ object ListeningStats {
         }
     }
 
+    /** Every calendar month that has recorded listening data, newest first. */
+    suspend fun availableMonths(): List<YearMonth> = withContext(Dispatchers.IO) {
+        flushAndAwait()
+        allMonths().sortedDescending()
+    }
+
+    /** Full summary for a specific calendar [year], merging local + synced peer buckets. */
+    suspend fun summaryForYear(year: Int): ReplaySummary = withContext(Dispatchers.IO) {
+        flushAndAwait()
+        val merged = MergedBucket()
+        allMonths().filter { it.year == year }.forEach { month ->
+            bucketsOf(month).forEach(merged::add)
+        }
+        merged.toSummary(ReplayPeriod.THIS_YEAR, LocalDate.of(year, 12, 31))
+    }
+
+    /** Full summary for a specific calendar [month], merging local + synced peer buckets. */
+    suspend fun summaryForMonth(month: YearMonth): ReplaySummary = withContext(Dispatchers.IO) {
+        flushAndAwait()
+        val merged = MergedBucket()
+        bucketsOf(month).forEach(merged::add)
+        merged.toSummary(ReplayPeriod.THIS_MONTH, month.atEndOfMonth())
+    }
+
     /**
      * One calendar [year] in full, for the Replay year story.
      *
