@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -592,34 +593,54 @@ private fun GlassNowPlaying(
                     color = secondary,
                 )
             }
-            if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = contentColor,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(if (isInline) 18.dp else 20.dp),
-                    )
-                }
+            val breathDepth by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (isLoading) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 250),
+                label = "glassMiniBreathDepth",
+            )
+            val breath = if ((isLoading || breathDepth > 0f) && animationsActive) {
+                androidx.compose.animation.core.rememberInfiniteTransition(label = "glassMiniBreath").animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        animation = androidx.compose.animation.core.tween(
+                            durationMillis = 650,
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        ),
+                        repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                    ),
+                    label = "glassMiniBreathCycle",
+                )
             } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
-                ) {
-                    PlayerPlayPauseGlyph(
-                        motion = playPauseMotion,
-                        play = Icons.Rounded.PlayArrow,
-                        pause = Icons.Rounded.Pause,
-                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
-                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = contentColor,
-                        modifier = Modifier.size(glyphSize),
-                    )
-                }
+                null
+            }
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    playPauseMotion.onTap()
+                    onPlayPause()
+                },
+                enabled = !isLoading,
+                modifier = Modifier.size(glyphSlot),
+            ) {
+                PlayerPlayPauseGlyph(
+                    motion = playPauseMotion,
+                    play = Icons.Rounded.PlayArrow,
+                    pause = Icons.Rounded.Pause,
+                    playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                    pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    tint = contentColor,
+                    modifier = Modifier
+                        .size(glyphSize)
+                        .graphicsLayer {
+                            val cycle = breath?.value
+                            val breathScale = if (cycle == null) 1f else 1f - 0.1f * breathDepth * cycle
+                            scaleX = breathScale
+                            scaleY = breathScale
+                            alpha = 1f - 0.5f * breathDepth * (cycle ?: 1f)
+                        },
+                )
             }
             // Dropped inline: the collapsed row is sharing its width with the
             // tab pill and the Search circle, and the title is what has to

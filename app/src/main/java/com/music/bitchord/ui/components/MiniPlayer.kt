@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -486,34 +487,54 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
-                    )
-                }
+            val breathDepth by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (isLoading) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 250),
+                label = "miniBreathDepth",
+            )
+            val breath = if ((isLoading || breathDepth > 0f) && animationsActive) {
+                androidx.compose.animation.core.rememberInfiniteTransition(label = "miniBreath").animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        animation = androidx.compose.animation.core.tween(
+                            durationMillis = 650,
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        ),
+                        repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                    ),
+                    label = "miniBreathCycle",
+                )
             } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(GLYPH_SLOT),
-                ) {
-                    PlayerPlayPauseGlyph(
-                        motion = playPauseMotion,
-                        play = Icons.Rounded.PlayArrow,
-                        pause = Icons.Rounded.Pause,
-                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
-                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(GLYPH_SIZE),
-                    )
-                }
+                null
+            }
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    playPauseMotion.onTap()
+                    onPlayPause()
+                },
+                enabled = !isLoading,
+                modifier = Modifier.size(GLYPH_SLOT),
+            ) {
+                PlayerPlayPauseGlyph(
+                    motion = playPauseMotion,
+                    play = Icons.Rounded.PlayArrow,
+                    pause = Icons.Rounded.Pause,
+                    playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                    pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .size(GLYPH_SIZE)
+                        .graphicsLayer {
+                            val cycle = breath?.value
+                            val breathScale = if (cycle == null) 1f else 1f - 0.1f * breathDepth * cycle
+                            scaleX = breathScale
+                            scaleY = breathScale
+                            alpha = 1f - 0.5f * breathDepth * (cycle ?: 1f)
+                        },
+                )
             }
             Spacer(Modifier.width(TRANSPORT_GAP))
             // Faded and inert rather than removed while the host holds the
