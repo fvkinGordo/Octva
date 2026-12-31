@@ -23,6 +23,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.TransformOrigin
 
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.animateContentSize
@@ -2379,13 +2383,34 @@ private fun LosslessOrStats(
         contentAlignment = Alignment.Center,
     ) {
         LosslessBadge(isLoading, stillRacing, losslessRequested, nerdStats)
-        if (infoOpen && nerdStats != null) {
+        val popupVisibility = remember { MutableTransitionState(false) }
+        var shownStats by remember { mutableStateOf(nerdStats) }
+        if (nerdStats != null) shownStats = nerdStats
+        LaunchedEffect(infoOpen, nerdStats) {
+            popupVisibility.targetState = infoOpen && nerdStats != null
+        }
+        val statsForCard = shownStats
+        if ((popupVisibility.currentState || popupVisibility.targetState) && statsForCard != null) {
             Popup(
                 popupPositionProvider = remember { QualityBadgeAboveAnchor() },
                 onDismissRequest = { infoOpen = false },
                 properties = PopupProperties(focusable = true),
             ) {
-                BadgeInfoCard(nerdStats, onClose = { infoOpen = false })
+                AnimatedVisibility(
+                    visibleState = popupVisibility,
+                    enter = fadeIn(tween(170, easing = FastOutSlowInEasing)) + scaleIn(
+                        initialScale = 0.82f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
+                    ),
+                    exit = fadeOut(tween(130, easing = FastOutSlowInEasing)) + scaleOut(
+                        targetScale = 0.86f,
+                        transformOrigin = TransformOrigin(0.5f, 1f),
+                        animationSpec = tween(130, easing = FastOutSlowInEasing),
+                    ),
+                ) {
+                    BadgeInfoCard(statsForCard, onClose = { infoOpen = false })
+                }
             }
         }
     }
