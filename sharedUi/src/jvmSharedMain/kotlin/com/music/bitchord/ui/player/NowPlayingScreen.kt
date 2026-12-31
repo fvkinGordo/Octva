@@ -109,6 +109,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import com.music.bitchord.data.NerdStats
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -1076,6 +1077,8 @@ fun NowPlayingScreen(
     var showCast by remember { mutableStateOf(false) }
     var showAudioOutput by remember { mutableStateOf(false) }
     var showVideoQuality by remember { mutableStateOf(false) }
+    var badgeInfoSnapshot by remember { mutableStateOf<NerdStats.Snapshot?>(null) }
+    var badgeInfoAnchor by remember { mutableStateOf<Rect?>(null) }
     var showLyricsProviders by remember { mutableStateOf(false) }
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { showAudioOutput = true }
@@ -1382,7 +1385,8 @@ fun NowPlayingScreen(
     val overlayOpen = remember {
         derivedStateOf {
             currentMenuOpen() || showAudioPipeline || showCast || showAudioOutput || showVideoQuality ||
-                showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen
+                showLyricsProviders || showListenTogetherMembers || lyricsShare != null || currentLyricsOffsetOpen ||
+                badgeInfoSnapshot != null
         }
     }
     val lyricsShareEnabled = lyricsShareAvailable
@@ -2119,6 +2123,12 @@ fun NowPlayingScreen(
             )
         }
         MixViewOverlay(hazeState = playerHaze)
+        QualityBadgePopover(
+            stats = badgeInfoSnapshot,
+            anchor = badgeInfoAnchor,
+            hazeState = playerHaze,
+            onDismiss = { badgeInfoSnapshot = null },
+        )
     }
 
     // A landscape window — a tablet, or a phone on its side — takes an entirely
@@ -2458,6 +2468,10 @@ fun NowPlayingScreen(
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .padding(horizontal = 8.dp),
+                                onOpenInfo = { stats, anchor ->
+                                    badgeInfoSnapshot = stats
+                                    badgeInfoAnchor = anchor
+                                },
                             )
                         }
                     },
@@ -2886,6 +2900,10 @@ fun NowPlayingScreen(
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .padding(horizontal = 8.dp),
+                                        onOpenInfo = { stats, anchor ->
+                                            badgeInfoSnapshot = stats
+                                            badgeInfoAnchor = anchor
+                                        },
                                     )
                                 }
                             },
@@ -4917,6 +4935,10 @@ fun NowPlayingScreen(
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),
+                            onOpenInfo = { stats, anchor ->
+                                badgeInfoSnapshot = stats
+                                badgeInfoAnchor = anchor
+                            },
                         )
                     }
 

@@ -27,6 +27,22 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.util.lerp
+import com.music.bitchord.ui.utils.containSheetGestures
+import kotlin.math.roundToInt
 
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.animateContentSize
@@ -387,6 +403,7 @@ internal fun PlaybackQualityLabel(
     song: Song,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
+    onOpenInfo: (NerdStats.Snapshot, Rect) -> Unit = { _, _ -> },
 ) {
     val wifiQuality by PlayerSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
@@ -414,6 +431,7 @@ internal fun PlaybackQualityLabel(
         losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
         nerdStats = nerdStats,
         modifier = modifier,
+        onOpenInfo = onOpenInfo,
     )
 }
 
@@ -2360,80 +2378,207 @@ private fun LosslessOrStats(
     losslessRequested: Boolean,
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
+    onOpenInfo: (NerdStats.Snapshot, Rect) -> Unit = { _, _ -> },
 ) {
-    // A tap on the badge opens a compact card of what is playing, as Apple
-    // Music does on its Lossless badge: source, format, depth, rate, bitrate
-    // and channels.
-    var infoOpen by remember { mutableStateOf(false) }
+    // A tap on the badge opens an iOS frosted menu popover (matching the ⋯ menu)
+    // with source, format, depth, rate, bitrate and channels.
     val haptics = rememberHaptics()
+    var badgeBounds by remember { mutableStateOf(Rect.Zero) }
     Box(
-        modifier = modifier.then(
-            if (nerdStats != null) {
-                Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    haptics.play(Haptic.Tap)
-                    infoOpen = true
-                }
-            } else {
-                Modifier
-            },
-        ),
+        modifier = modifier
+            .onGloballyPositioned { badgeBounds = it.boundsInWindow() }
+            .then(
+                if (nerdStats != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        haptics.play(Haptic.Tap)
+                        onOpenInfo(nerdStats, badgeBounds)
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         LosslessBadge(isLoading, stillRacing, losslessRequested, nerdStats)
-        val popupVisibility = remember { MutableTransitionState(false) }
-        var shownStats by remember { mutableStateOf(nerdStats) }
-        if (nerdStats != null) shownStats = nerdStats
-        LaunchedEffect(infoOpen, nerdStats) {
-            popupVisibility.targetState = infoOpen && nerdStats != null
+    }
+}
+
+private val QualityPopoverShape: Shape = RoundedCornerShape(30.dp)
+private val QualityPopoverWidth = 256.dp
+
+/**
+ * The quality/source badge info popover — built with the exact same frosted
+ * material, hairline rim, scrim, shadow plate, and critically-damped spring
+ * growth animation as the player's ⋯ menu ([IosMenuPopover]).
+ */
+@Composable
+internal fun QualityBadgePopover(
+    stats: NerdStats.Snapshot?,
+    anchor: Rect?,
+    hazeState: HazeState,
+    onDismiss: () -> Unit,
+) {
+    var last by remember { mutableStateOf<Pair<NerdStats.Snapshot, Rect?>?>(null) }
+    val requested = stats?.let { it to anchor }
+    if (requested != null && requested.first != last?.first) {
+        SideEffect { last = requested }
+    }
+    val shown = requested ?: last ?: return
+    val (shownStats, shownAnchor) = shown
+    val open = stats != null
+
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val plain by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
+
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(open) {
+        if (open) {
+            if (progress.value == 0f) {
+                withFrameNanos { }
+                withFrameNanos { }
+            }
+            progress.animateTo(
+                1f,
+                if (reduceMotion) {
+                    tween(durationMillis = 120, easing = LinearEasing)
+                } else {
+                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                },
+            )
+        } else {
+            progress.animateTo(
+                0f,
+                tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing),
+            )
+            last = null
         }
-        val statsForCard = shownStats
-        if ((popupVisibility.currentState || popupVisibility.targetState) && statsForCard != null) {
-            Popup(
-                popupPositionProvider = remember { QualityBadgeAboveAnchor() },
-                onDismissRequest = { infoOpen = false },
-                properties = PopupProperties(focusable = true),
+    }
+
+    PlayerBackHandler(enabled = open, onBack = onDismiss)
+
+    val scrim = Color.Black.copy(alpha = 0.30f)
+    val insets = WindowInsets.safeDrawing
+    var overlayOffset by remember { mutableStateOf(Offset.Zero) }
+
+    Layout(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { overlayOffset = it.positionInWindow() }
+            .containSheetGestures(),
+        content = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
+                    .background(scrim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = open,
+                        onClick = onDismiss,
+                    ),
+            )
+            Box(
+                Modifier.shadow(
+                    elevation = 24.dp,
+                    shape = QualityPopoverShape,
+                    ambientColor = Color.Black.copy(alpha = 0.30f),
+                    spotColor = Color.Black.copy(alpha = 0.30f),
+                ),
+            )
+            Box(
+                Modifier
+                    .pointerInput(Unit) {}
+                    .playerMenuSurface(
+                        shape = QualityPopoverShape,
+                        hazeState = hazeState,
+                        slabAlpha = if (plain) 0.80f else 0.60f,
+                    )
+                    .border(0.5.dp, Color.White.copy(alpha = 0.10f), QualityPopoverShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = open,
+                        onClick = onDismiss,
+                    ),
+                propagateMinConstraints = true,
             ) {
-                AnimatedVisibility(
-                    visibleState = popupVisibility,
-                    enter = fadeIn(tween(170, easing = FastOutSlowInEasing)) + scaleIn(
-                        initialScale = 0.82f,
-                        transformOrigin = TransformOrigin(0.5f, 1f),
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 460f),
-                    ),
-                    exit = fadeOut(tween(130, easing = FastOutSlowInEasing)) + scaleOut(
-                        targetScale = 0.86f,
-                        transformOrigin = TransformOrigin(0.5f, 1f),
-                        animationSpec = tween(130, easing = FastOutSlowInEasing),
-                    ),
+                Column(
+                    Modifier
+                        .then(
+                            if (!plain) {
+                                Modifier.additiveChrome(true)
+                            } else {
+                                Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            },
+                        )
+                        .padding(vertical = 8.dp),
                 ) {
-                    BadgeInfoCard(statsForCard, onClose = { infoOpen = false })
+                    BadgeInfoRows(stats = shownStats, plain = plain)
                 }
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val margin = 14.dp.roundToPx()
+        val gap = 12.dp.roundToPx()
+        val top = insets.getTop(this) + 8.dp.roundToPx()
+        val bottom = height - insets.getBottom(this) - 12.dp.roundToPx()
+
+        val scrimPlaceable = measurables[0].measure(Constraints.fixed(width, height))
+        val panelWidth = QualityPopoverWidth.roundToPx().coerceAtMost((width - margin * 2).coerceAtLeast(0))
+        val panel = measurables[2].measure(
+            Constraints(minWidth = panelWidth, maxWidth = panelWidth, maxHeight = (bottom - top).coerceAtLeast(0)),
+        )
+        val shadowPlate = measurables[1].measure(Constraints.fixed(panel.width, panel.height))
+
+        val anchorBounds = shownAnchor?.takeUnless { it == Rect.Zero }?.translate(-overlayOffset)
+        val panelX = if (anchorBounds != null) {
+            (anchorBounds.center.x - panel.width / 2f).roundToInt()
+                .coerceIn(margin, (width - margin - panel.width).coerceAtLeast(margin))
+        } else {
+            ((width - panel.width) / 2).coerceAtLeast(margin)
+        }
+        val above = anchorBounds == null || (anchorBounds.top - gap - panel.height) >= top
+        val panelY = if (anchorBounds != null) {
+            val raw = if (above) anchorBounds.top.roundToInt() - panel.height - gap else anchorBounds.bottom.roundToInt() + gap
+            raw.coerceIn(top, (bottom - panel.height).coerceAtLeast(top))
+        } else {
+            ((height - panel.height) / 2).coerceIn(top, (bottom - panel.height).coerceAtLeast(top))
+        }
+        val pivotX = if (anchorBounds != null && panel.width > 0) {
+            ((anchorBounds.center.x - panelX) / panel.width.toFloat()).coerceIn(0.15f, 0.85f)
+        } else {
+            0.5f
+        }
+
+        val growth: GraphicsLayerScope.() -> Unit = {
+            val p = progress.value
+            alpha = (p * 2.5f).coerceIn(0f, 1f)
+            if (!reduceMotion) {
+                transformOrigin = TransformOrigin(pivotX, if (above) 1f else 0f)
+                val scale = lerp(0.3f, 1f, p)
+                scaleX = scale
+                scaleY = scale
+            }
+        }
+        layout(width, height) {
+            scrimPlaceable.place(0, 0)
+            shadowPlate.placeWithLayer(panelX, panelY, layerBlock = growth)
+            panel.placeWithLayer(panelX, panelY) {
+                growth()
+                compositingStrategy = CompositingStrategy.Offscreen
             }
         }
     }
 }
 
-private class QualityBadgeAboveAnchor : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val gap = 12
-        val x = (anchorBounds.center.x - popupContentSize.width / 2)
-            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        val above = anchorBounds.top - popupContentSize.height - gap
-        val y = if (above >= 0) above else anchorBounds.bottom + gap
-        return IntOffset(x, y)
-    }
-}
-
 @Composable
-private fun BadgeInfoCard(stats: NerdStats.Snapshot, onClose: () -> Unit) {
+private fun BadgeInfoRows(stats: NerdStats.Snapshot, plain: Boolean) {
     val name = stats.sourceName
     val source = when {
         name == NerdStats.LOCAL_SOURCE -> stringResource(Res.string.badge_info_your_copy)
@@ -2463,31 +2608,39 @@ private fun BadgeInfoCard(stats: NerdStats.Snapshot, onClose: () -> Unit) {
             )
         }
     }
-    Column(
-        modifier = Modifier
-            .widthIn(min = 200.dp, max = 300.dp)
-            .shadow(16.dp, RoundedCornerShape(18.dp))
-            .background(Color(0xF2202024), RoundedCornerShape(18.dp))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        rows.forEach { (label, value) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.55f),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
+    val labelColor = Color.White.copy(alpha = if (plain) 0.70f else 0.60f)
+    val valueColor = Color.White.copy(alpha = if (plain) 1f else 0.80f)
+    val separatorColor = Color.White.copy(alpha = 0.10f)
+    rows.forEachIndexed { index, (label, value) ->
+        if (index > 0) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .height(0.5.dp)
+                    .background(separatorColor),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                color = labelColor,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
