@@ -529,7 +529,7 @@ half4 main(float2 coord) {
 }
 """
 
-private val TOP_BAR_LOGO_HEIGHT: Dp = 30.dp
+private val TOP_BAR_LOGO_HEIGHT: Dp = 44.dp
 private const val TOP_BAR_LOGO_ASPECT = 1f
 private const val CAP_BRIM_TO_LOGO = 0.78f
 private const val CAP_ANCHOR_X = 0.44f
