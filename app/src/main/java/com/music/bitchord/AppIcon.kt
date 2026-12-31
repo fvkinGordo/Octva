@@ -19,8 +19,9 @@ enum class AppIcon(
     val previewRes: Int? = null,
     val devOnly: Boolean = false,
 ) {
-    Default("LauncherDefault", R.mipmap.ic_launcher, R.string.octva_icon_octva_dark),
-    MonoLight("LauncherOctvaMonoLight", R.mipmap.ic_octva_mono_light, R.string.octva_icon_octva_light),
+    Default("LauncherDefault", R.mipmap.ic_launcher, R.string.octva_icon_octva_light),
+    MonoDark("LauncherOctvaMonoDark", R.mipmap.ic_octva_mono_dark, R.string.octva_icon_octva_dark),
+    MonoLight("LauncherOctvaMonoLight", R.mipmap.ic_octva_mono_light, R.string.octva_icon_octva_light, devOnly = true),
 
     // Samsung (One UI squircle)
     SamsungMonoDark("LauncherOctvaSamsungMonoDark", R.mipmap.ic_octva_samsung_mono_dark, R.string.octva_icon_samsung_dark, R.mipmap.ic_octva_samsung_mono_dark_fg),
@@ -64,8 +65,15 @@ enum class AppIcon(
 
     companion object {
         fun available(): List<AppIcon> {
-            val isDev = BuildConfig.DEBUG || BuildConfig.FLAVOR == "dev"
-            return entries.filter { !it.devOnly || isDev }
+            val isDevFlavor = BuildConfig.FLAVOR == "dev"
+            val isDev = BuildConfig.DEBUG || isDevFlavor
+            return entries.filter { icon ->
+                when {
+                    icon == MonoLight -> isDevFlavor
+                    icon.devOnly -> isDev
+                    else -> true
+                }
+            }
         }
 
         fun current(context: Context): AppIcon {

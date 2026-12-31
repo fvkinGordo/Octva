@@ -317,6 +317,20 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".LauncherOctvaMonoDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_mono_dark"
+            android:roundIcon="@mipmap/ic_octva_mono_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
             android:name=".LauncherOctvaMonoLight"
             android:enabled="false"
             android:exported="true"
