@@ -23,7 +23,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -403,11 +405,13 @@ fun GlassNavBar(
         }
 
         // Expanded Search row:
-        // - Left: circular button showing the last active tab (Home/Explore/Radio/Library),
-        //   matching the exact height and Liquid Glass material of the search pill.
-        //   Tapping it exits Search and returns straight to that tab.
+        // - Left: ONE continuous Liquid Glass surface that physically shrinks from the
+        //   4-tab pill width down to a single circle showing the last active tab
+        //   (Home/Explore/Radio/Library), keeping an exact constant gap beside the
+        //   expanding Search pill on every single frame. Tapping it exits Search.
         // - Right: Morphing Liquid Glass search pill expanding leftward up to the tab circle.
         if (searchProgress > 0.001f && searchTab != null) {
+            val clamped = searchProgress.coerceIn(0f, 1f)
             val compactHorizontalInset = if (searchCompactHeight) INLINE_GUTTER - NAV_BAR_GUTTER else 0.dp
             val gap = if (searchCompactHeight) INLINE_SPACING else SPLIT_BAR_SPACING
             val leftCircleReserve = if (lastTab != null) activeSearchHeight + gap else 0.dp
@@ -415,23 +419,21 @@ fun GlassNavBar(
                 .coerceAtLeast(activeSearchHeight)
 
             if (lastTab != null) {
-                val circleAlpha = if (searchCompactHeight) {
-                    searchProgress.coerceIn(0f, 1f)
+                val leftPillWidth = if (searchCompactHeight) {
+                    activeSearchHeight
                 } else {
-                    ((searchProgress - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                    val startWidth = morphMaxWidth
+                    startWidth + (activeSearchHeight - startWidth) * clamped
                 }
-                val circleScale = if (searchCompactHeight) 1f else (0.78f + 0.22f * searchProgress.coerceIn(0f, 1f))
+                val tabsRowAlpha = if (searchCompactHeight) 0f else (1f - clamped * 2.4f).coerceIn(0f, 1f)
+                val singleIconAlpha = if (searchCompactHeight) 1f else ((clamped - 0.18f) / 0.82f).coerceIn(0f, 1f)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = compactHorizontalInset, bottom = compactBottomLift)
-                        .size(activeSearchHeight)
-                        .graphicsLayer {
-                            alpha = circleAlpha
-                            scaleX = circleScale
-                            scaleY = circleScale
-                        }
+                        .width(leftPillWidth)
+                        .height(activeSearchHeight)
                         .then(glassSurface())
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -442,12 +444,57 @@ fun GlassNavBar(
                             onDismissSearch()
                         },
                 ) {
-                    Icon(
-                        imageVector = lastTab.icon,
-                        contentDescription = lastTab.label,
-                        tint = contentColor,
-                        modifier = Modifier.size(TAB_ICON_SIZE),
-                    )
+                    if (tabsRowAlpha > 0.01f) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(TAB_ITEM_SPACING),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = PILL_INSET)
+                                .graphicsLayer { alpha = tabsRowAlpha },
+                        ) {
+                            tabs.forEachIndexed { index, tab ->
+                                if (index == standaloneIndex) return@forEachIndexed
+                                val isLast = index == lastNonSearchTabIndex
+                                val tint = if (isLast) selectedColor else unselectedColor
+                                val showLabel = labelMode == AppSettings.NavBarLabelMode.ALWAYS ||
+                                    (labelMode == AppSettings.NavBarLabelMode.SELECTED_ONLY && isLast)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier.size(TAB_ICON_SIZE),
+                                    )
+                                    if (showLabel) {
+                                        Text(
+                                            text = tab.label,
+                                            style = tabLabelStyle(),
+                                            color = tint,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (singleIconAlpha > 0.01f) {
+                        Icon(
+                            imageVector = lastTab.icon,
+                            contentDescription = lastTab.label,
+                            tint = contentColor,
+                            modifier = Modifier
+                                .size(TAB_ICON_SIZE)
+                                .graphicsLayer { alpha = singleIconAlpha },
+                        )
+                    }
                 }
             }
 

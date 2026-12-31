@@ -726,13 +726,7 @@ private fun SharedTransitionScope.ExpandedBar(
                             .weight(1f)
                             .then(
                                 if (tabsMorphProgress > 0.001f) {
-                                    Modifier.graphicsLayer {
-                                        val p = tabsMorphProgress.coerceIn(0f, 1f)
-                                        alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
-                                        translationX = -size.width * 0.25f * p
-                                        scaleX = 1f - 0.14f * p
-                                        transformOrigin = TransformOrigin(0f, 0.5f)
-                                    }
+                                    Modifier.graphicsLayer { alpha = 0f }
                                 } else {
                                     Modifier
                                 }
