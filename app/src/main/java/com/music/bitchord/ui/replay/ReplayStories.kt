@@ -221,27 +221,23 @@ fun ReplayStories(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        StoryFrame {
-            Stage(
-                pages = pages,
-                pagerState = pagerState,
-                summary = summary,
-                current = current,
-                progress = progress,
-                onHold = { held = it },
-                onStep = ::step,
-                onClose = onClose,
-                onShare = onShare,
-                palette = palette,
-                artwork = artwork,
-                page = page,
-            )
-        }
+        Stage(
+            pages = pages,
+            pagerState = pagerState,
+            summary = summary,
+            current = current,
+            progress = progress,
+            onHold = { held = it },
+            onStep = ::step,
+            onClose = onClose,
+            onShare = onShare,
+            palette = palette,
+            artwork = artwork,
+            page = page,
+        )
     }
 }
 
@@ -340,17 +336,24 @@ private fun Stage(
                 ),
         )
 
-        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
-            StoryPage(page = pages[index], summary = summary, onShare = onShare)
-        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
+                StoryPage(page = pages[index], summary = summary, onShare = onShare)
+            }
 
-        StoryChrome(
-            label = summary.localizedLabel(LocalContext.current),
-            count = pages.size,
-            current = current,
-            progress = progress.value,
-            onClose = onClose,
-        )
+            StoryChrome(
+                label = summary.localizedLabel(LocalContext.current),
+                count = pages.size,
+                current = current,
+                progress = progress.value,
+                onClose = onClose,
+            )
+        }
     }
 }
 

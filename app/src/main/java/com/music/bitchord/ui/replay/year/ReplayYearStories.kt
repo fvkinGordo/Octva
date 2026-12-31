@@ -222,96 +222,92 @@ fun ReplayYearStories(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        StoryFrame {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF17171A))
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                held = true
-                                tryAwaitRelease()
-                                held = false
-                            },
-                            // See ReplayStories: without it every press is a tap.
-                            onLongPress = {},
-                            onTap = { offset -> if (ready) step(offset.x >= size.width * BACK_ZONE) },
-                        )
-                    }
-                    .pointerInput(Unit) {
-                        var dragged = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { dragged = 0f },
-                            onHorizontalDrag = { change, amount ->
-                                dragged += amount
-                                change.consume()
-                            },
-                            onDragEnd = {
-                                if (ready && abs(dragged) > SWIPE_PX) step(ahead = dragged < 0)
-                            },
-                        )
+            .background(Color(0xFF17171A))
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        held = true
+                        tryAwaitRelease()
+                        held = false
                     },
-            ) {
-                YearBackdrop(slide, palette)
+                    // See ReplayStories: without it every press is a tap.
+                    onLongPress = {},
+                    onTap = { offset -> if (ready) step(offset.x >= size.width * BACK_ZONE) },
+                )
+            }
+            .pointerInput(Unit) {
+                var dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onHorizontalDrag = { change, amount ->
+                        dragged += amount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (ready && abs(dragged) > SWIPE_PX) step(ahead = dragged < 0)
+                    },
+                )
+            },
+    ) {
+        YearBackdrop(slide, palette)
 
-                if (!ready) {
-                    Building()
-                } else {
-                    AnimatedContent(
-                        targetState = index,
-                        transitionSpec = { transitionInto(slides[targetState], forward, reduceMotion) },
-                        label = "year-slide",
-                    ) { shown ->
-                        val live = shown == index
-                        val clock = remember(live, reduceMotion, beats) {
-                            // A card on its way out stays as it finished rather
-                            // than replaying its entrance as it leaves.
-                            if (live) SlideClock({ progress * PAGE_MS }, reduceMotion, beats)
-                            else SlideClock({ Float.MAX_VALUE / 4f }, reduceMotion)
-                        }
-                        androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
-                            YearSlideContent(slides[shown], year, palette)
-                        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            if (!ready) {
+                Building()
+            } else {
+                AnimatedContent(
+                    targetState = index,
+                    transitionSpec = { transitionInto(slides[targetState], forward, reduceMotion) },
+                    label = "year-slide",
+                ) { shown ->
+                    val live = shown == index
+                    val clock = remember(live, reduceMotion, beats) {
+                        // A card on its way out stays as it finished rather
+                        // than replaying its entrance as it leaves.
+                        if (live) SlideClock({ progress * PAGE_MS }, reduceMotion, beats)
+                        else SlideClock({ Float.MAX_VALUE / 4f }, reduceMotion)
+                    }
+                    androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
+                        YearSlideContent(slides[shown], year, palette)
                     }
                 }
+            }
 
-                YearChrome(
-                    year = year.year,
-                    count = slides.size,
-                    current = index,
-                    progress = { progress },
-                    muted = muted,
-                    onMute = {
-                        muted = !muted
-                        writeMuted(context, muted)
-                    },
-                    onClose = onClose,
-                )
+            YearChrome(
+                year = year.year,
+                count = slides.size,
+                current = index,
+                progress = { progress },
+                muted = muted,
+                onMute = {
+                    muted = !muted
+                    writeMuted(context, muted)
+                },
+                onClose = onClose,
+            )
 
-                if (ready) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 20.dp, bottom = 18.dp)
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { onShare(slide) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.IosShare,
-                            contentDescription = stringResource(R.string.share_my_replay),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+            if (ready) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 18.dp)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .clickable { onShare(slide) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.IosShare,
+                        contentDescription = stringResource(R.string.share_my_replay),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
