@@ -545,130 +545,131 @@ fun FloatingBottomBar(
             .fillMaxWidth(),
     ) {
         val fullWidth = maxWidth
-        val fullWidthPx = with(density) { fullWidth.toPx() }
-        val tabsPillAlpha = (1f - searchProgress * 1.6f).coerceIn(0f, 1f)
+        val clampedSearch = searchProgress.coerceIn(0f, 1f)
+        val tabPillFullWidth = (fullWidth - barHeight - SPLIT_BAR_SPACING).coerceAtLeast(barHeight)
+        val tabPillWidth = if (lastTab != null) {
+            lerp(tabPillFullWidth, barHeight, clampedSearch)
+        } else {
+            tabPillFullWidth
+        }
+        val tabsContentAlpha = (1f - clampedSearch * 2.4f).coerceIn(0f, 1f)
+        val singleTabIconAlpha = ((clampedSearch - 0.18f) / 0.82f).coerceIn(0f, 1f)
 
-        // Left 4-tab pill: collapses leftward into the single last-tab circle as Search expands.
-        if (tabsPillAlpha > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .width((fullWidth - barHeight - SPLIT_BAR_SPACING).coerceAtLeast(0.dp))
-                    .onSizeChanged { if (it.height > 0) measuredBarHeightPx = it.height }
-                    .graphicsLayer {
-                        alpha = tabsPillAlpha
-                        scaleX = 1f - 0.55f * searchProgress
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                    }
-                    .then(surfaceModifier())
-                    .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
-            ) {
-                if (tabWidthPx > 0f && pillSelectedIndex >= 0) {
-                    Box(
-                        modifier = Modifier
-                            .width(with(density) { tabWidthPx.toDp() })
-                            .height(with(density) { rowSize.height.toDp() })
-                            .graphicsLayer {
-                                translationX = animatedPillOffset
-                                scaleX = 1f + lag * STRETCH
-                                scaleY = 1f - lag * STRETCH * SQUASH
-                            }
-                            .clip(pillShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                    )
-                }
-
-                Row(
+        // Left 4-tab pill: physically shrinks in place down to a single circular button
+        // showing the last active tab while the Search circle grows beside it.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .width(tabPillWidth)
+                .then(if (clampedSearch > 0.001f) Modifier.height(barHeight) else Modifier)
+                .onSizeChanged { if (clampedSearch <= 0.001f && it.height > 0) measuredBarHeightPx = it.height }
+                .then(surfaceModifier())
+                .then(
+                    if (isSearching && lastTab != null) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            haptics.play(Haptic.Select)
+                            onDismissSearch()
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (tabsContentAlpha > 0.01f) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onSizeChanged { rowSize = it }
-                        .pointerInput(Unit) {
-                            var totalDrag = 0f
-                            var dragStartIndex = currentSelectedIndex
-                            detectHorizontalDragGestures(
-                                onDragStart = {
-                                    totalDrag = 0f
-                                    dragStartIndex = currentSelectedIndex
-                                },
-                                onDragCancel = { dragOffset = 0f },
-                                onDragEnd = {
-                                    val step = currentTabStepPx
-                                    if (step > 0f) {
+                        .padding(horizontal = PILL_INSET, vertical = PILL_INSET)
+                        .graphicsLayer { alpha = tabsContentAlpha },
+                ) {
+                    if (tabWidthPx > 0f && pillSelectedIndex >= 0) {
+                        Box(
+                            modifier = Modifier
+                                .width(with(density) { tabWidthPx.toDp() })
+                                .height(with(density) { rowSize.height.toDp() })
+                                .graphicsLayer {
+                                    translationX = animatedPillOffset
+                                    scaleX = 1f + lag * STRETCH
+                                    scaleY = 1f - lag * STRETCH * SQUASH
+                                }
+                                .clip(pillShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onSizeChanged { if (clampedSearch <= 0.001f) rowSize = it }
+                            .pointerInput(Unit) {
+                                var totalDrag = 0f
+                                var dragStartIndex = currentSelectedIndex
+                                detectHorizontalDragGestures(
+                                    onDragStart = {
+                                        totalDrag = 0f
+                                        dragStartIndex = currentSelectedIndex
+                                    },
+                                    onDragCancel = { dragOffset = 0f },
+                                    onDragEnd = {
+                                        val step = currentTabStepPx
+                                        if (step > 0f) {
+                                            val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                                                .coerceIn(0f, currentLastIndex.toFloat())
+                                            val newIndex = absoluteIndexFloat.roundToInt()
+                                            if (newIndex != currentSelectedIndex) {
+                                                currentOnTabSelected(newIndex)
+                                            }
+                                        }
+                                        dragOffset = 0f
+                                    },
+                                    onHorizontalDrag = { _, delta ->
+                                        val step = currentTabStepPx
+                                        if (step <= 0f) return@detectHorizontalDragGestures
+                                        totalDrag += delta
                                         val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
                                             .coerceIn(0f, currentLastIndex.toFloat())
-                                        val newIndex = absoluteIndexFloat.roundToInt()
-                                        if (newIndex != currentSelectedIndex) {
-                                            currentOnTabSelected(newIndex)
-                                        }
-                                    }
-                                    dragOffset = 0f
-                                },
-                                onHorizontalDrag = { _, delta ->
-                                    val step = currentTabStepPx
-                                    if (step <= 0f) return@detectHorizontalDragGestures
-                                    totalDrag += delta
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                        .coerceIn(0f, currentLastIndex.toFloat())
-                                    dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
+                                        dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
 
-                                    val approxTab = absoluteIndexFloat.roundToInt()
-                                    if (approxTab != lastHapticTab) {
-                                        haptics.play(Haptic.Tick)
-                                        lastHapticTab = approxTab
-                                    }
-                                },
+                                        val approxTab = absoluteIndexFloat.roundToInt()
+                                        if (approxTab != lastHapticTab) {
+                                            haptics.play(Haptic.Tick)
+                                            lastHapticTab = approxTab
+                                        }
+                                    },
+                                )
+                            },
+                        horizontalArrangement = Arrangement.spacedBy(TAB_ITEM_SPACING),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        pillTabs.forEachIndexed { index, tab ->
+                            BottomBarItem(
+                                tab = tab,
+                                selected = index == pillSelectedIndex,
+                                labelMode = labelMode,
+                                glassSpec = glassSpec,
+                                selectedTint = adaptiveTint,
+                                unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
+                                onClick = { onTabSelected(index) },
+                                onActiveTabTap = onActiveTabTap,
+                                modifier = Modifier.weight(1f),
                             )
-                        },
-                    horizontalArrangement = Arrangement.spacedBy(TAB_ITEM_SPACING),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    pillTabs.forEachIndexed { index, tab ->
-                        BottomBarItem(
-                            tab = tab,
-                            selected = index == pillSelectedIndex,
-                            labelMode = labelMode,
-                            glassSpec = glassSpec,
-                            selectedTint = adaptiveTint,
-                            unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
-                            onClick = { onTabSelected(index) },
-                            onActiveTabTap = onActiveTabTap,
-                            modifier = Modifier.weight(1f),
-                        )
+                        }
                     }
                 }
             }
-        }
 
-        // Left circular last-tab button shown while Search is expanded: tapping it
-        // exits Search and returns straight to the last active tab.
-        if (searchProgress > 0.001f && lastTab != null) {
-            val circleAlpha = ((searchProgress - 0.15f) / 0.85f).coerceIn(0f, 1f)
-            val circleScale = 0.78f + 0.22f * searchProgress.coerceIn(0f, 1f)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .size(barHeight)
-                    .graphicsLayer {
-                        alpha = circleAlpha
-                        scaleX = circleScale
-                        scaleY = circleScale
-                    }
-                    .then(surfaceModifier())
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        enabled = isSearching,
-                    ) {
-                        haptics.play(Haptic.Select)
-                        onDismissSearch()
-                    },
-            ) {
+            if (singleTabIconAlpha > 0.01f && lastTab != null) {
                 Icon(
                     imageVector = lastTab.icon,
                     contentDescription = lastTab.label,
                     tint = adaptiveTint ?: MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(TAB_ICON_SIZE),
+                    modifier = Modifier
+                        .size(TAB_ICON_SIZE)
+                        .graphicsLayer { alpha = singleTabIconAlpha },
                 )
             }
         }
