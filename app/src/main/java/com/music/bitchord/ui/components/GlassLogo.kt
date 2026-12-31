@@ -531,10 +531,10 @@ half4 main(float2 coord) {
 
 private val TOP_BAR_LOGO_HEIGHT: Dp = 44.dp
 private const val TOP_BAR_LOGO_ASPECT = 1f
-private const val CAP_BRIM_TO_LOGO = 0.78f
-private const val CAP_ANCHOR_X = 0.44f
-private const val CAP_ANCHOR_Y = 0.14f
-private const val CAP_TILT = -18f
+private const val CAP_BRIM_TO_LOGO = 0.86f
+private const val CAP_ANCHOR_X = 0.46f
+private const val CAP_ANCHOR_Y = 0.42f
+private const val CAP_TILT = -16f
 
 private val LOGO_BEND = 6.dp
 private val LOGO_SLOPE = 1.5.dp
