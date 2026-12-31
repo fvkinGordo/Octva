@@ -13,9 +13,9 @@
 
 <br/>
 
-[![Version](https://img.shields.io/badge/version-1.0.0-ffffff?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/BitChord-by-fvkinGordo/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-ffffff?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/Octva/releases)
 [![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/BitChord-by-fvkingordo)
-[![License](https://img.shields.io/github/license/fvkinGordo/BitChord-by-fvkinGordo?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/BitChord-by-fvkinGordo/blob/main/LICENSE)
+[![License](https://img.shields.io/github/license/fvkinGordo/Octva?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/Octva/blob/main/LICENSE)
 
 <br/>
 

@@ -80,7 +80,7 @@ object AppUpdateChecker {
     /**
      * Where Octva releases are published.
      */
-    private const val RELEASE_REPO = "fvkinGordo/BitChord-by-fvkinGordo"
+    private const val RELEASE_REPO = "fvkinGordo/Octva"
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
