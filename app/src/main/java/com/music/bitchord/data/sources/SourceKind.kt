@@ -81,6 +81,39 @@ enum class SourceKind(
         rank = 0,
     ),
 
+    /** Native Tidal account (OAuth2 device login; Hi-Res FLAC, CD Lossless, Dolby Atmos). */
+    TIDAL(
+        label = "Tidal",
+        detail = "Tu cuenta de Tidal en Hi-Res FLAC, CD Lossless y Dolby Atmos.",
+        labels = listOf("Hi-Res", "FLAC", "Dolby Atmos"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 0,
+    ),
+
+    /** Native Qobuz account (24-bit/192 kHz Hi-Res & CD FLAC directly from Qobuz CDN). */
+    QOBUZ(
+        label = "Qobuz",
+        detail = "Tu cuenta de Qobuz en Hi-Res 24-bit y CD Lossless.",
+        labels = listOf("Hi-Res", "FLAC", "Lossless"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 0,
+    ),
+
+    /** Native Deezer account (CD FLAC & MP3 320 with in-process Blowfish stripe decryption). */
+    DEEZER(
+        label = "Deezer",
+        detail = "Tu cuenta de Deezer en CD FLAC y MP3 320 kbps.",
+        labels = listOf("FLAC", "Lossless", "320kbps"),
+        needsServer = false,
+        canServeLossless = true,
+        worthPrefetching = true,
+        rank = 0,
+    ),
+
     /**
      * A module index the user pointed at themselves.
      *
@@ -156,6 +189,12 @@ enum class SourceKind(
 
     /** Whether this is a source the user configured, rather than one that ships. */
     val isUserAdded: Boolean get() = rank == USER_ADDED
+
+    /** Whether this kind is a native paid streaming service (Tidal, Qobuz, Deezer). */
+    val isPaidService: Boolean get() = this == TIDAL || this == QOBUZ || this == DEEZER
+
+    /** Whether this kind behaves like an addon or paid lossless source in the resolver/UI. */
+    val isPremiumOrAddon: Boolean get() = this == ADDON || isPaidService
 
     companion object {
         /**

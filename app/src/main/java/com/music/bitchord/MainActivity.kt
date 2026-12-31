@@ -18,11 +18,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.EnterTransition
@@ -76,6 +85,7 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Upgrade
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.ui.haptics.Haptic
@@ -220,6 +230,7 @@ import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.QueueCoordinator
 import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
 import com.music.bitchord.playback.QueueShuffle
+import com.music.bitchord.playback.ChristmasProgress
 import com.music.bitchord.ui.screens.isSpeedDialSource
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.cast.CastController
@@ -296,6 +307,7 @@ import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
+import com.music.bitchord.ui.components.glassContentColor
 import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceKind
@@ -313,6 +325,7 @@ import com.music.bitchord.sharedui.resources.Res as SharedRes
 import com.music.bitchord.sharedui.resources.search_hint
 import com.music.bitchord.sharedui.resources.search_addons_hint
 import com.music.bitchord.sharedui.resources.search_library_hint
+import com.music.bitchord.ui.components.TopBarBrand
 import com.music.bitchord.ui.components.TopBarDownloadButton
 import com.music.bitchord.ui.components.optimizedHazeEffect
 import com.music.bitchord.ui.components.topBarContentPadding
@@ -382,6 +395,7 @@ import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.ui.screens.HomeScreen
 import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.LibraryGridPage
+import com.music.bitchord.ui.screens.usesSpotifyStylePage
 import com.music.bitchord.ui.screens.LibraryScreen
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.SearchScreen
@@ -654,15 +668,14 @@ private fun BitChordApp(
     // sheet's travel: read straight off the fraction, each of those frames
     // redrew the page's whole window behind the player, glass and blurs and all.
     val coveredByPlayer by remember {
-        derivedStateOf { showNowPlaying && playerDock.attached && playerDock.openFraction() >= 1f }
+        derivedStateOf { showNowPlaying && playerDock.openFraction() >= 1f }
     }
-    // "Reduce animation" keeps the player as it always was: M3's own slide up
-    // and down, its own scrim and window animations, no pull from the mini
-    // player and no artwork flying between the two. Everything below that
-    // takes part in the docking asks for [activeDock] / this, never for the
-    // dock or the motion directly.
+    // Keep the full player as a solid sheet sliding cleanly up from below and
+    // sliding straight back down off-screen (no artwork stretching or fade-in
+    // morph), while the mini player keeps its artwork/text intact and lifts
+    // gently alongside the pull until covered by the player sheet.
     val reducePlayerMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val activeDock = playerDock.takeIf { !reducePlayerMotion }
+    val activeDock: PlayerDock? = null
     playerSheetMotion.flingVelocity = with(LocalDensity.current) { PLAYER_PULL_FLING_VELOCITY.toPx() }
     // How the app takes the player down, whatever for: a back press, or a page
     // opened from inside it. Set straight to false, the sheet left in one frame
@@ -711,6 +724,9 @@ private fun BitChordApp(
     // and the mini player, like every other alert in the app.
     var editingSource by remember { mutableStateOf<SourceConfig?>(null) }
     var editingSourceProxy by remember { mutableStateOf<SourceConfig?>(null) }
+    var paidLoginKind by remember { mutableStateOf<SourceKind?>(null) }
+    var paidManageKind by remember { mutableStateOf<SourceKind?>(null) }
+    var paidWebLoginKind by remember { mutableStateOf<SourceKind?>(null) }
     var showProxyEditor by remember { mutableStateOf(false) }
     var choosingSourceQuality by remember { mutableStateOf<SourceConfig?>(null) }
     var confirmJioSaavn by remember { mutableStateOf(false) }
@@ -949,27 +965,11 @@ private fun BitChordApp(
     val topPicks by viewModel.topPicks.collectAsStateWithLifecycle()
     val topPicksLoading by viewModel.topPicksLoading.collectAsStateWithLifecycle()
 
-    // The top bar's icon is the quiet, always-there nudge; this is the
-    // once-per-launch popup version of the same news. `updateDialogShown`
-    // rides out configuration changes on rememberSaveable so a rotation
-    // doesn't bring it back — only a fresh launch does.
-    var updateDialogShown by rememberSaveable { mutableStateOf(false) }
+    // The top bar's separate circular button is the quiet indicator for updates;
+    // the dialog only opens when the user explicitly taps it (never auto-popped).
     var showUpdateDialog by remember { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
-
-    /**
-     * The single gate both surfaces read, so the icon can't announce the update
-     * a beat before the popup does — they're one piece of news, and staggering
-     * them made the top bar look like it had caught something the app hadn't.
-     */
     val updateNotice = updateAvailable
-
-    LaunchedEffect(updateNotice) {
-        if (updateNotice != null && !updateDialogShown) {
-            updateDialogShown = true
-            showUpdateDialog = true
-        }
-    }
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val exploreState by viewModel.explore.collectAsStateWithLifecycle()
@@ -1334,6 +1334,19 @@ private fun BitChordApp(
         selectedTab == TAB_RADIO -> MainViewModel.Feed.MIXES
         else -> null
     }
+    // Automatically recover any feed that failed while the screen was locked,
+    // in Doze, or during a momentary network drop whenever the app returns to foreground.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.retryFailedFeeds()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     // The lead shelf is listening history, so opening Home after playing
     // something is exactly when it needs re-fetching.
     LaunchedEffect(currentFeed) {
@@ -1627,6 +1640,12 @@ private fun BitChordApp(
         source: QueueSource,
         boundedContext: Boolean = false,
         continuationToken: String? = null,
+        /**
+         * Every song in the player, however many: the whole list is there to
+         * scroll to and pick from in the queue. Only for a short, complete list
+         * — see the long-list rule below.
+         */
+        fullQueue: Boolean = false,
     ) {
         // A Spotify page lists songs it has not found on YouTube Music yet (or
         // never will); those can't be queued, so play the rest in their order.
@@ -1667,7 +1686,8 @@ private fun BitChordApp(
                 // Any list too long to fit the window goes this way too, whatever
                 // page it came from: a whole library in the player is a whole
                 // library re-sent to every media controller on each queue edit.
-                val bounded = boundedContext || songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT
+                val bounded = boundedContext ||
+                    (!fullQueue && songs.size > BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT)
                 if (bounded && !CastController.state.value.casting) {
                     c.playBoundedContext(songs, index, source, continuationToken)
                 } else {
@@ -1883,6 +1903,58 @@ private fun BitChordApp(
             if (hints != null) TopPicks.moodStation(mood, hints) else TopPicks.moodStation(mood),
             title,
         )
+    }
+    /**
+     * Home's Santa cap: a Christmas playlist, played as
+     * [MainViewModel.ChristmasPlaylist.shuffle] says.
+     *
+     * In order, it picks up after the last of the playlist's tracks played
+     * (the first, the first time) with shuffle off, and the queue pages in
+     * the rest of the playlist as it plays, as a playlist page's Play does. Shuffled, shuffle goes on before the queue is built, as a release
+     * page's Shuffle does, so the whole queue comes out shuffled, from a
+     * random track.
+     */
+    val playChristmas: () -> Unit = {
+        if (!refusedByHost()) {
+            viewModel.christmasPlaylist { result ->
+                result.fold(
+                    onSuccess = { playlist ->
+                        val label = context.getString(R.string.christmas_playlist)
+                        val queue = playlist.songs.map {
+                            it.copy(
+                                playbackSource = label,
+                                playbackSourceType = PlaybackSourceType.BROWSE,
+                                playbackSourceId = playlist.browseId,
+                            )
+                        }
+                        val source = QueueSource(label, PlaybackSourceType.BROWSE, playlist.browseId)
+                        if (playlist.shuffle) {
+                            QueueShuffle.enableForNextQueue()
+                            playFrom(queue, playlist.start, source)
+                        } else {
+                            QueueShuffle.disableForNextQueue()
+                            // All of a short playlist goes in the player, so the
+                            // tracks queued after its last — the ones already
+                            // heard — can be scrolled to and played again. A
+                            // longer one keeps the usual window.
+                            val whole = playlist.continuation == null &&
+                                queue.size <= ChristmasProgress.FULL_QUEUE_MAX
+                            playFrom(
+                                queue,
+                                playlist.start,
+                                source,
+                                boundedContext = playlist.continuation != null,
+                                continuationToken = playlist.continuation,
+                                fullQueue = whole,
+                            )
+                        }
+                    },
+                    onFailure = {
+                        Toast.makeText(context, context.getString(R.string.couldnt_load_tracks), Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+        }
     }
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
@@ -2659,6 +2731,10 @@ private fun BitChordApp(
     // so a menu opened before the lookup above resolves would otherwise be
     // stuck without album/artist rows even after the ids come in. Keep it in
     // sync while it's showing this track.
+    LaunchedEffect(playerSong?.videoId) {
+        AppSettings.setLyricsOffsetSong(playerSong?.videoId)
+    }
+
     LaunchedEffect(playerSong) {
         if (playerSong != null && songActions?.videoId == playerSong.videoId) {
             songActions = playerSong
@@ -2776,6 +2852,7 @@ private fun BitChordApp(
             signedIn = signedIn,
             likeStatus = likeStatusOf(song),
             onToggleLike = { toggleLikeOf(song) },
+            onHoldLike = { playlistTarget = song },
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
             // before its asynchronous reorder command has actually landed.
@@ -3010,15 +3087,21 @@ private fun BitChordApp(
         )
     }
 
+    var lastNonSearchTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != TAB_SEARCH) lastNonSearchTab = selectedTab
+    }
+
     // One step back, from anywhere: the page on top of the stack, then a mood
-    // or genre opened inside Explore, then any tab but Home back to Home. Only
-    // Home itself hands back to the system, which is what actually closes or
-    // minimizes the app. The gesture and the bar's back button both come here,
-    // so they can never disagree about what is on top.
+    // or genre opened inside Explore, then Search back to the previous tab,
+    // then any tab but Home back to Home. Only Home itself hands back to the
+    // system, which is what actually closes or minimizes the app.
     val canGoBack = navigator.entries.isNotEmpty() || detailStack.isNotEmpty() ||
         selectedMoodGenre != null || selectedTab != TAB_HOME
     val goBack: () -> Unit = {
-        if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
+        if (!navigator.pop() && !viewModel.closeMoodGenre()) {
+            selectedTab = if (selectedTab == TAB_SEARCH) lastNonSearchTab else TAB_HOME
+        }
     }
 
     Box(
@@ -3210,6 +3293,7 @@ private fun BitChordApp(
                                             null
                                         },
                                         contentPadding = listPadding,
+                                        onSortChange = AppSettings::setLibrarySort,
                                     )
                                 }
                             } else if (pageRoute == AppRoute.Moods) {
@@ -3230,6 +3314,33 @@ private fun BitChordApp(
                                     // same reading [playRadio] makes of a search hit.
                                     onPlaySong = { song ->
                                         playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
+                                    },
+                                    onPlaySongs = { songs, shuffle ->
+                                        if (songs.isNotEmpty()) {
+                                            if (shuffle) {
+                                                QueueShuffle.enableForNextQueue()
+                                                play(songs, songs.indices.random())
+                                            } else {
+                                                QueueShuffle.disableForNextQueue()
+                                                play(songs, 0)
+                                            }
+                                        }
+                                    },
+                                    onSavePlaylist = { title, songs ->
+                                        if (songs.isNotEmpty()) {
+                                            viewModel.createPlaylistWithVideoIds(
+                                                title = title,
+                                                privacy = com.music.bitchord.data.model.PlaylistPrivacy.PRIVATE,
+                                                videoIds = songs.map { it.videoId },
+                                                songs = songs,
+                                            ) { _, savedTitle, _ ->
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.replay_playlist_saved, savedTitle),
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
                                     },
                                     // Pushed over Replay, so back returns to it.
                                     onOpenArtist = { id, name ->
@@ -3300,6 +3411,8 @@ private fun BitChordApp(
                                     onEditWebDav = { showWebDavEditor = true },
                                     onEditSmb = { showSmbEditor = true },
                                     onConfirmJioSaavn = { confirmJioSaavn = true },
+                                    onOpenPaidLogin = { paidLoginKind = it },
+                                    onManagePaidAccount = { paidManageKind = it },
                                 )
                             } else if (pageRoute == AppRoute.Downloads) {
                                 DownloadManagerPage(
@@ -3645,7 +3758,8 @@ private fun BitChordApp(
                                     listState = homeListState,
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
-                                    title = stringResource(R.string.listen_now),
+                                    // Brand logo + seasonal cap + Replay live always-visible in FrostedTopBar.
+                                    title = null,
                                     signedIn = signedIn,
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
                                     onItemClick = { item, shelfTitle ->
@@ -3696,6 +3810,7 @@ private fun BitChordApp(
                                     artworkMotion = artworkMotion,
                                     replayYear = replayYearBadge,
                                     homeLayout = homeLayout,
+                                    onSantaCapTap = playChristmas,
                                     onTopPickLongPress = { pick ->
                                         pick.browseId?.let { browseId ->
                                             onShelfLongPress(
@@ -3975,15 +4090,11 @@ private fun BitChordApp(
                                     onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                     onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                     replay = {
-                                        LibraryReplayEntry(
-                                            cards = replayCards,
-                                            loading = replay.loading,
-                                            holder = account?.name.orEmpty(),
-                                            memberSince = replay.memberSince,
-                                            onOpenReplay = { page ->
-                                                replayLandingPage = page
-                                                navigator.push(AppRoute.Replay)
-                                            },
+                                        val pinnedItems by AppSettings.pinnedItems.collectAsStateWithLifecycle()
+                                        com.music.bitchord.ui.components.LibraryPinnedMosaic(
+                                            items = pinnedItems,
+                                            onItemClick = onLibraryItemClick,
+                                            onItemLongPress = onBrowseLongPress,
                                         )
                                     },
                                     onSignIn = { webSession = WebSessionMode.SIGN_IN },
@@ -4129,7 +4240,7 @@ private fun BitChordApp(
                                 detail != null && detailActiveShelf != null -> true
                                 detail != null -> detailScrolled
                                 selectedMoodGenre != null -> true
-                                else -> scrolled || selectedTab == TAB_SEARCH
+                                else -> scrolled
                             }
                         },
                         refreshing = currentFeed != null && currentFeed in refreshing,
@@ -4141,36 +4252,24 @@ private fun BitChordApp(
                             else -> null
                         },
                         modifier = Modifier.align(Alignment.TopCenter),
-                        // Only on the Search tab itself, not on anything pushed over it.
-                        accessory = if (
-                            selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                        accessory = null,
+                        // Always-visible glass BitChord logo (+ holiday cap / New Year emblem) + Replay badge.
+                        leadingBrand = {
+                            TopBarBrand(
+                                hazeState = hazeState,
+                                replayYear = replayYearBadge,
+                                onSantaCapTap = playChristmas,
+                            )
+                        },
+                        // Separate circular update button beside the profile avatar on Home.
+                        leadingAction = if (
+                            route == null && detail == null && selectedTab == TAB_HOME && updateNotice != null
                         ) {
                             {
-                                // The search field lives up here in the bar, beside the
-                                // account photo, so it answers the nav bar's Search tap
-                                // itself: focus and keyboard, the way the page used to.
-                                val keyboard = LocalSoftwareKeyboardController.current
-                                LaunchedEffect(searchFocusRequested) {
-                                    if (searchFocusRequested) {
-                                        searchFieldFocus.requestFocus()
-                                        keyboard?.show()
-                                        searchFocusRequested = false
-                                    }
-                                }
-                                SearchField(
-                                    query = query,
-                                    onQueryChange = viewModel::onQueryChange,
-                                    onSubmit = viewModel::submitSearch,
-                                    focusRequester = searchFieldFocus,
-                                    placeholder = org.jetbrains.compose.resources.stringResource(
-                                        if (searchSource == SearchSource.LIBRARY) {
-                                            SharedRes.string.search_library_hint
-                                        } else if (searchSource == SearchSource.ADDONS) {
-                                            SharedRes.string.search_addons_hint
-                                        } else {
-                                            SharedRes.string.search_hint
-                                        },
-                                    ),
+                                UpdateAvailableAction(
+                                    version = updateNotice.version,
+                                    isDialogOpen = showUpdateDialog,
+                                    onClick = { showUpdateDialog = true },
                                 )
                             }
                         } else null,
@@ -4234,16 +4333,6 @@ private fun BitChordApp(
                                     }
                                 }
                             }
-                            // Only worth surfacing where there's room for it and it won't
-                            // be mistaken for a per-page action — Home, at rest.
-                            if (route == null && detail == null && selectedTab == TAB_HOME) {
-                                updateNotice?.let { update ->
-                                    UpdateAvailableAction(
-                                        version = update.version,
-                                        onClick = { showUpdateDialog = true },
-                                    )
-                                }
-                            }
                             // None on Settings or the pages opened from it: those are
                             // about the account, and the photo would only reopen them.
                             if (!(route != null && AppRoute.Settings in navigator)) {
@@ -4269,7 +4358,9 @@ private fun BitChordApp(
                                 // folder offers (see `LocalSearchField`), adapted to
                                 // the one thing a playlist or album card carries: a
                                 // title.
-                                if (route is AppRoute.LibraryShowAll) {
+                                // The Playlists and Albums pages carry their own sort
+                                // control under the search field.
+                                if (route is AppRoute.LibraryShowAll && !usesSpotifyStylePage(route.shelf)) {
                                     Box {
                                         IconButton(onClick = { librarySortMenuOpen = true }) {
                                             Icon(
@@ -4419,6 +4510,20 @@ private fun BitChordApp(
                                     onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
                                 )
                             }
+                            if (route == AppRoute.Replay) {
+                                IconButton(
+                                    onClick = {
+                                        replaySharePage = null
+                                        showReplayShare = true
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.IosShare,
+                                        contentDescription = stringResource(R.string.share),
+                                        tint = Color.White,
+                                    )
+                                }
+                            }
                         },
                     )
 
@@ -4472,6 +4577,17 @@ private fun BitChordApp(
                     }
 
                     val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                    val isSearching = selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                    val searchPlaceholder = org.jetbrains.compose.resources.stringResource(
+                        when (searchSource) {
+                            SearchSource.LIBRARY -> SharedRes.string.search_library_hint
+                            SearchSource.ADDONS -> SharedRes.string.search_addons_hint
+                            else -> SharedRes.string.search_hint
+                        },
+                    )
+                    val dismissSearch: () -> Unit = {
+                        selectedTab = lastNonSearchTab
+                    }
                     if (glassActive) Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -4510,6 +4626,15 @@ private fun BitChordApp(
                             modifier = Modifier.fillMaxWidth(),
                             onActiveTabTap = onActiveTabTap,
                             autoMixArtwork = miniArtwork,
+                            isSearching = isSearching,
+                            searchQuery = query,
+                            onSearchQueryChange = viewModel::onQueryChange,
+                            onSearchSubmit = viewModel::submitSearch,
+                            searchPlaceholder = searchPlaceholder,
+                            searchFocusRequester = searchFieldFocus,
+                            searchFocusRequested = searchFocusRequested,
+                            onSearchFocusHandled = { searchFocusRequested = false },
+                            onDismissSearch = dismissSearch,
                         )
                     } else Column(
                         modifier = Modifier
@@ -4558,6 +4683,15 @@ private fun BitChordApp(
                             hazeState = hazeState,
                             onTabSelected = onTabSelected,
                             onActiveTabTap = onActiveTabTap,
+                            isSearching = isSearching,
+                            searchQuery = query,
+                            onSearchQueryChange = viewModel::onQueryChange,
+                            onSearchSubmit = viewModel::submitSearch,
+                            searchPlaceholder = searchPlaceholder,
+                            searchFocusRequester = searchFieldFocus,
+                            searchFocusRequested = searchFocusRequested,
+                            onSearchFocusHandled = { searchFocusRequested = false },
+                            onDismissSearch = dismissSearch,
                         )
                     }
                 }
@@ -5115,7 +5249,7 @@ private fun BitChordApp(
                             // its own background is opaque, and a full-screen
                             // blend behind it is paid on every frame the window
                             // draws for nothing anyone can see.
-                            if (!reducePlayerMotion && open > 0f && !(open >= 1f && playerDock.attached)) {
+                            if (!reducePlayerMotion && open > 0f && open < 1f) {
                                 val top = playerSheetMotion.position().takeUnless { it.isNaN() } ?: 0f
                                 drawRect(
                                     color = Color.Black.copy(alpha = PLAYER_SCRIM_ALPHA * open),
@@ -5540,12 +5674,15 @@ private fun BitChordApp(
             // "local:all", …) are neither.
             val downloadable = remote ||
                 target.browseId?.startsWith("local:playlist:sp_local_") == true
-            val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
-            // Device playlists and directories have nowhere on the Library
-            // page to be pinned to that would still mean anything off-device.
+            val pinnedItems by AppSettings.pinnedItems.collectAsStateWithLifecycle()
+            // Allow pinning both albums and playlists (remote or user/imported),
+            // excluding system folders like Downloads, Local Music, and Cache.
             val pinnableId = target.browseId?.takeIf {
-                target.type == BrowseType.PLAYLIST &&
-                    !it.startsWith(OfflinePlaylists.PREFIX) && !it.startsWith(LocalGroups.PREFIX)
+                (target.type == BrowseType.PLAYLIST || target.type == BrowseType.ALBUM) &&
+                    !it.startsWith(LocalGroups.PREFIX) &&
+                    it != "local:downloads" &&
+                    it != "local:all" &&
+                    it != "local:cache"
             }
             // One of the offline player's own playlists, which are the user's
             // to rename and delete — all but Liked, which is the app's.
@@ -5651,11 +5788,20 @@ private fun BitChordApp(
                             browseActions = null
                         }
                     },
-                isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
+                isPinned = pinnableId != null && pinnedItems.any { it.browseId == pinnableId },
                 onTogglePin = pinnableId?.let { id ->
                     {
-                        val nowPinned = AppSettings.togglePinnedPlaylist(id)
-                        if (!nowPinned && id !in pinnedPlaylists) {
+                        val wasPinned = pinnedItems.any { it.browseId == id }
+                        val nowPinned = AppSettings.togglePinnedItem(
+                            com.music.bitchord.data.model.PinnedLibraryItem(
+                                browseId = id,
+                                title = target.title,
+                                subtitle = target.subtitle,
+                                thumbnailUrl = target.thumbnailUrl,
+                                type = target.type,
+                            ),
+                        )
+                        if (!nowPinned && !wasPinned) {
                             Toast.makeText(
                                 context,
                                 context.getString(
@@ -5907,10 +6053,15 @@ private fun BitChordApp(
             }
         }
 
-        // ---- Update available (once per launch; held until the welcome is done) ----
-        if (showUpdateDialog && onboardingComplete) {
+        // ---- Update available (opened on tap from the top bar's circular button) ----
+        if (onboardingComplete) {
             updateNotice?.let { update ->
-                UpdateDialogHost(update, hazeState, onClose = { showUpdateDialog = false })
+                UpdateDialogHost(
+                    visible = showUpdateDialog,
+                    update = update,
+                    hazeState = hazeState,
+                    onClose = { showUpdateDialog = false },
+                )
             }
         }
 
@@ -6308,6 +6459,40 @@ private fun BitChordApp(
                 onDismiss = { editingSourceProxy = null },
                 onSaved = { editingSourceProxy = null },
             )
+        }
+
+        com.music.bitchord.ui.components.PaidServiceModalHost(
+            loginKind = paidLoginKind,
+            manageKind = paidManageKind,
+            hazeState = hazeState,
+            onOpenWebLogin = { kind ->
+                paidLoginKind = null
+                paidWebLoginKind = kind
+            },
+            onDismissLogin = { paidLoginKind = null },
+            onDismissManage = { paidManageKind = null },
+        )
+
+        var lastPaidWebLoginKind by remember { mutableStateOf<SourceKind?>(null) }
+        if (paidWebLoginKind != null) lastPaidWebLoginKind = paidWebLoginKind
+        androidx.compose.animation.AnimatedVisibility(
+            visible = paidWebLoginKind != null,
+            enter = androidx.compose.animation.slideInVertically(
+                initialOffsetY = { it / 5 },
+                animationSpec = androidx.compose.animation.core.tween(240),
+            ) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+            exit = androidx.compose.animation.slideOutVertically(
+                targetOffsetY = { it / 5 },
+                animationSpec = androidx.compose.animation.core.tween(180),
+            ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(170)),
+        ) {
+            lastPaidWebLoginKind?.let { kind ->
+                com.music.bitchord.ui.screens.PaidServiceWebLoginScreen(
+                    kind = kind,
+                    onSignedIn = { paidWebLoginKind = null },
+                    onClose = { paidWebLoginKind = null },
+                )
+            }
         }
 
         choosingSourceQuality?.let { config ->
@@ -6803,12 +6988,14 @@ private fun Float?.orZero(): Float = this ?: 0f
  */
 @Composable
 private fun UpdateDialogHost(
+    visible: Boolean,
     update: AppUpdateChecker.UpdateInfo,
     hazeState: HazeState,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     UpdateAvailableDialog(
+        visible = visible,
         version = update.version,
         notes = update.notes,
         hazeState = hazeState,
@@ -6840,17 +7027,57 @@ private fun UpdateDialogHost(
 }
 
 /**
- * The top bar's update button. It is its own composable so that the download's
- * progress ticks only recompose this icon and not the whole screen: the state
- * is read here rather than in [BitChordApp].
+ * The top bar's standalone circular update button.
  *
- * While the APK downloads, the arrow becomes a ring that fills with the percent
- * done.
+ * Breathes gently in white while an update is waiting; when tapped (and while
+ * the update sheet is open) the arrow flips smoothly 180° downward to signal
+ * downloading. While the APK downloads, it shows a progress ring.
  */
 @Composable
-private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
+private fun UpdateAvailableAction(
+    version: String,
+    isDialogOpen: Boolean,
+    onClick: () -> Unit,
+) {
     val download by AppUpdateChecker.download.collectAsStateWithLifecycle()
     val downloading = download as? AppUpdateChecker.DownloadState.Downloading
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val iconTint = if (useLiquidGlass && !reduceDynamicBlur) {
+        glassContentColor()
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (isDialogOpen) 180f else 0f,
+        animationSpec = if (reduceAnimation) snap() else spring(dampingRatio = 0.72f, stiffness = 360f),
+        label = "updateArrowFlip",
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "updateBreath")
+    val breathScale by infiniteTransition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "updateBreathScale",
+    )
+    val breathAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.58f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "updateBreathAlpha",
+    )
+
+    val breathing = !reduceAnimation && !isDialogOpen && downloading == null
+
     IconButton(onClick = onClick) {
         if (downloading != null) {
             val percent = (downloading.fraction * 100).toInt()
@@ -6859,25 +7086,28 @@ private fun UpdateAvailableAction(version: String, onClick: () -> Unit) {
                     progress = { downloading.fraction },
                     modifier = Modifier.size(26.dp),
                     strokeWidth = 2.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                    color = iconTint,
+                    trackColor = iconTint.copy(alpha = 0.22f),
                 )
                 Text(
                     text = "$percent",
                     fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = iconTint,
                 )
             }
         } else {
+            val showingDownload = arrowRotation >= 90f
             Icon(
-                // An arrow rising out of a bar, not the
-                // little phone-with-an-arrow: at 24dp the
-                // handset outline is mush, and the glyph
-                // has to read as "newer version" rather
-                // than as "something about your device".
-                Icons.Rounded.Upgrade,
+                imageVector = if (showingDownload) Icons.Rounded.Download else Icons.Rounded.Upgrade,
                 contentDescription = stringResource(R.string.update_available, version),
-                tint = MaterialTheme.colorScheme.primary,
+                tint = iconTint,
+                modifier = Modifier.graphicsLayer {
+                    rotationZ = if (showingDownload) arrowRotation - 180f else arrowRotation
+                    val s = if (breathing) breathScale else 1f
+                    scaleX = s
+                    scaleY = s
+                    alpha = if (breathing) breathAlpha else 1f
+                },
             )
         }
     }

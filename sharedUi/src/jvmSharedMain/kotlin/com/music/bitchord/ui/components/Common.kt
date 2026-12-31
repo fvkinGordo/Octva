@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
@@ -313,6 +314,11 @@ fun SongRow(
      * kind of thing that reads as pasted on.
      */
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
+    /**
+     * What the star on a liked row is tinted, or null to leave liked rows
+     * unmarked (e.g. inside Liked Music itself, where every row is liked).
+     */
+    likedTint: Color? = MaterialTheme.colorScheme.primary,
     /** Whether this row is the current item in the player's queue. */
     isCurrent: Boolean = false,
     /** Distinguishes active playback from the same current item while paused. */
@@ -348,6 +354,7 @@ fun SongRow(
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
+            likedTint = likedTint,
             isCurrent = isCurrent,
             isPlaying = isPlaying,
             activeTint = activeTint,
@@ -489,6 +496,7 @@ private fun SongRowContent(
     trackNumber: Int? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
+    likedTint: Color? = MaterialTheme.colorScheme.primary,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
     activeTint: Color = MaterialTheme.colorScheme.primary,
@@ -599,6 +607,9 @@ private fun SongRowContent(
                 )
             }
         }
+        if (likedTint != null) {
+            LikedBadge(song.videoId, likedTint)
+        }
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
         }
@@ -695,18 +706,27 @@ fun Modifier.hangIntoGutter(outset: Dp): Modifier = layout { measurable, constra
 }
 
 
+/** How far apart [awaitMotionTick]'s ticks are: thirty frames a second. */
+private const val MOTION_TICK_MS = 33L
+
 /**
- * The gap a decorative loop leaves after each of its frames before asking for
- * the next: 25ms lands the next frame on the vsync a thirtieth of a second on,
- * at 60, 90 and 120Hz alike.
+ * Waits for the next tick a decorative loop may draw on. Call it between one
+ * `withFrameNanos` and the next.
  *
  * Every frame of anything inside the page is a frame of the whole page — the
  * glass bars sample it live, so they record it again and re-run their blur —
  * and asked for on every vsync, a 14dp glyph alone kept a 120Hz phone
  * redrawing the screen without pause until it ran hot and throttled. Nothing
  * that only decorates needs more than thirty.
+ *
+ * The ticks are the clock's own, the same for every loop, rather than a gap
+ * each leaves after its last frame: loops counting their own gaps fall on
+ * different vsyncs, and a few of them between them were back to filling every one.
  */
-const val MOTION_FRAME_GAP_MS = 25L
+suspend fun awaitMotionTick() {
+    val now = System.nanoTime() / 1_000_000L
+    delay(MOTION_TICK_MS - now.mod(MOTION_TICK_MS))
+}
 
 /**
  * Whether the playing bars may move. Off while the row they sit in isn't
@@ -752,7 +772,7 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
                 if (last != Long.MIN_VALUE) elapsedNanos.longValue += now - last
                 last = now
             }
-            delay(MOTION_FRAME_GAP_MS)
+            awaitMotionTick()
         }
     }
     // The plate is a fixed square so only the bars move, never the box around them.
@@ -801,6 +821,22 @@ fun DownloadedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier)
     Icon(
         Icons.Rounded.DownloadDone,
         contentDescription = stringResource(Res.string.downloaded),
+        tint = tint,
+        modifier = modifier.size(16.dp),
+    )
+}
+
+/**
+ * The star on a row whose track the account has liked, shown outside Liked Music
+ * (albums, other playlists, Search, Explore, Home). Sized and spaced like [DownloadedBadge].
+ */
+@Composable
+fun LikedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier) {
+    if (videoId !in AppUi.host.likedIds()) return
+    Spacer(Modifier.width(8.dp))
+    Icon(
+        Icons.Rounded.Star,
+        contentDescription = stringResource(Res.string.like),
         tint = tint,
         modifier = modifier.size(16.dp),
     )

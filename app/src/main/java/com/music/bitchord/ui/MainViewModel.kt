@@ -1,6 +1,8 @@
 package com.music.bitchord.ui
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.bitchord.R
@@ -15,6 +17,7 @@ import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.playback.ChristmasProgress
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.model.ArtistRef
@@ -99,7 +102,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import com.music.bitchord.data.sources.AddonSource
+import com.music.bitchord.data.sources.CatalogSearchableSource
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.SourceResolver
@@ -1076,6 +1079,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** What each account playlist held when the picker last read it, so reopening it does not read them all again. */
+    private val playlistReads = HashMap<String, Pair<Long, List<Song>>>()
+    private val PLAYLIST_READ_TTL_MS = 5 * 60_000L
+
     /** Adds every distinct song in [songs] to each selected playlist, serially. */
     fun addSongsToPlaylists(
         playlists: List<UserPlaylist>,
@@ -1093,7 +1100,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             playlists.forEach { playlist ->
                 val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
                     ?.songs as? UiState.Success)?.data
-                val known = openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                val known = openSongs
+                    ?: playlistReads[playlist.playlistId]?.takeIf { System.currentTimeMillis() - it.first < PLAYLIST_READ_TTL_MS }?.second
+                    ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                        ?.also { playlistReads[playlist.playlistId] = System.currentTimeMillis() to it }
                 val knownIds = known?.mapTo(HashSet()) { it.videoId }
                 val missing = uniqueSongs.filterNot { it.videoId in knownIds.orEmpty() }
                 alreadyThereCount += uniqueSongs.size - missing.size
@@ -1101,6 +1111,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
                             libraryStale = true
+                            playlistReads.remove(playlist.playlistId)
                             addedCount += chunk.size
                             chunk.forEach { song ->
                                 appendToOpenPlaylist(playlist.browseId, song, returned[song.videoId])
@@ -1120,11 +1131,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
             ?.songs as? UiState.Success)?.data
         val known = openSongs
+            ?: playlistReads[playlist.playlistId]?.takeIf { System.currentTimeMillis() - it.first < PLAYLIST_READ_TTL_MS }?.second
             ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
+                ?.also { playlistReads[playlist.playlistId] = System.currentTimeMillis() to it }
         if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
         return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
             onSuccess = { added ->
                 libraryStale = true
+                playlistReads.remove(playlist.playlistId)
                 // The playlist's page may be open behind the picker — it is
                 // reachable from a row's own menu on it — so the track goes
                 // into it for the same reason [addSuggestedSong] does.
@@ -1613,9 +1627,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Call when the library tab becomes visible. */
     fun onLibraryShown() {
         loadPlaylists()
+        if (_signedIn.value && _library.value is UiState.Error) {
+            loadLibrary()
+            return
+        }
         if (!libraryStale) return
         libraryStale = false
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
+    }
+
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * Retries any top-level feed that failed (e.g. cold-start while Doze /
+     * background network firewall was still active or during a brief drop).
+     */
+    fun retryFailedFeeds() {
+        if (_home.value is UiState.Error) {
+            loadHome()
+        } else if (_homeChipFeed.value is UiState.Error) {
+            _selectedHomeChip.value?.let(::selectHomeChip)
+        }
+        if (_signedIn.value) {
+            if (_library.value is UiState.Error) loadLibrary()
+            if (_account.value == null) loadAccount()
+        }
+        if (_explore.value is UiState.Error) loadExplore()
+        if (_signedIn.value && _mixes.value is UiState.Error) loadMixes()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        networkCallback?.let { cb ->
+            runCatching { connectivityManager?.unregisterNetworkCallback(cb) }
+        }
+        networkCallback = null
+        connectivityManager = null
     }
 
     init {
@@ -1680,6 +1728,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             AppUpdateChecker.clearCache(getApplication())
             AppUpdateChecker.check()
         }
+        // Automatically recover any feed that failed while offline or during
+        // a Doze / background-firewall transition as soon as connectivity returns.
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        if (cm != null) {
+            val cb = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    viewModelScope.launch { retryFailedFeeds() }
+                }
+            }
+            if (runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess) {
+                connectivityManager = cm
+                networkCallback = cb
+            }
+        }
     }
 
     /**
@@ -1694,6 +1756,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
+        if (_home.value is UiState.Error) {
+            loadHome()
+            return
+        }
+        if (_homeChipFeed.value is UiState.Error) {
+            _selectedHomeChip.value?.let(::selectHomeChip)
+        }
         if (!homeStale) return
         homeStale = false
         // A first load already in flight will pick the new play up by itself.
@@ -1794,7 +1863,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Call when the Explore tab becomes visible; loads it the first time. */
     fun onExploreShown() {
-        if (!exploreRequested) loadExplore()
+        if (!exploreRequested || _explore.value is UiState.Error) loadExplore()
     }
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
@@ -1815,7 +1884,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun onMixesShown() {
         if (!_signedIn.value) return
-        if (!mixesRequested || mixesRequestedFor != listenerKey()) loadMixes()
+        if (!mixesRequested || mixesRequestedFor != listenerKey() || _mixes.value is UiState.Error) loadMixes()
     }
 
     private suspend fun fetchMixes(identity: String?) {
@@ -2475,7 +2544,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Every enabled addon, including ones the connection's quality setting
         // skips for playback: their rows are still worth seeing, and the
         // search page dims them and says why on a tap — see `isBlocked` there.
-        val addons = SourceRegistry.active().filterIsInstance<AddonSource>()
+        val addons = SourceRegistry.active().filterIsInstance<CatalogSearchableSource>()
         if (addons.isEmpty()) {
             _addonResults.value = UiState.Error(text(R.string.search_addons_none))
             return
@@ -2889,6 +2958,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** The most of a playlist the Santa cap reads to find where it got to and queue round to the start. */
+        private const val CHRISTMAS_MAX_TRACKS = 2_000
+
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
         private const val TOP_PICKS_FILE = "top_picks_v4.json"
 
@@ -3632,6 +3704,119 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onResult(result.map { it.withArtwork(artworkFallback) })
         }
     }
+
+    /** What the Santa cap plays: a Christmas playlist's tracks, in queue order, and where to start. */
+    data class ChristmasPlaylist(
+        val browseId: String,
+        /** The tracks as far as they have been loaded, in the order they are to be queued. */
+        val songs: List<Song>,
+        /** The rest of the playlist, for the queue to page in as it plays; null once all of it is in [songs]. */
+        val continuation: String?,
+        /** Shuffled from a random track, or in order. */
+        val shuffle: Boolean,
+        /** The track to start at. */
+        val start: Int,
+    )
+
+    /**
+     * The playlist as loaded, in its own order, kept so a second tap of the
+     * Santa cap needs no first page. Never the rotated queue handed out.
+     */
+    private var christmasPlaylist: ChristmasPlaylist? = null
+    private var christmasLoad: Job? = null
+
+    /**
+     * The Christmas playlist for Home's Santa cap, ready to queue.
+     *
+     * The first of [ChristmasProgress.PLAYLISTS] that loads wins. A shuffled
+     * one starts anywhere. An in-order one starts at the track after the last
+     * of its tracks played (see [ChristmasProgress]), and at its first when
+     * none has been, or the last one played was its last, or it has since left
+     * the playlist. Starting part-way, the tracks before that point are queued
+     * after the playlist's last, so they are still there to come back round to;
+     * for that the whole playlist is read first. From the top, only the first
+     * page is waited for and the queue pages in the rest. A tap while a load is
+     * in flight is dropped rather than starting another.
+     */
+    fun christmasPlaylist(onResult: (Result<ChristmasPlaylist>) -> Unit) {
+        if (christmasLoad?.isActive == true) return
+        christmasLoad = viewModelScope.launch {
+            val result = runCatching {
+                val loaded = christmasPlaylist ?: loadChristmasPlaylist()
+                christmasPlaylist = loaded
+                if (loaded.shuffle) {
+                    loaded.copy(start = loaded.songs.indices.random())
+                } else {
+                    resumeChristmasPlaylist(loaded)
+                }
+            }
+            onResult(result)
+        }
+    }
+
+    private suspend fun loadChristmasPlaylist(): ChristmasPlaylist {
+        var failure: Throwable = IllegalStateException(text(R.string.no_tracks_here))
+        for (candidate in ChristmasProgress.PLAYLISTS) {
+            YtMusicRepository.browseSongs(candidate.browseId).fold(
+                onSuccess = { page ->
+                    val songs = page.songs.playableChristmas()
+                    if (songs.isNotEmpty()) {
+                        return ChristmasPlaylist(candidate.browseId, songs, page.continuation, candidate.shuffle, 0)
+                    }
+                },
+                onFailure = { failure = it },
+            )
+        }
+        throw failure
+    }
+
+    /**
+     * [playlist] from the track after the last one played: that track and on
+     * first, then the ones before it. Reads the rest of the playlist when it
+     * has to, and keeps what it read for the next tap.
+     */
+    private suspend fun resumeChristmasPlaylist(playlist: ChristmasPlaylist): ChristmasPlaylist {
+        val last = ChristmasProgress.lastPlayed(getApplication(), playlist.browseId)
+            ?: return playlist.copy(start = 0)
+        // Read on until the last one played is loaded, and the one after it
+        // too, or the playlist runs out.
+        var full = playlist
+        while (full.continuation != null && full.songs.none { it.videoId == last } ||
+            full.continuation != null && full.songs.last().videoId == last
+        ) {
+            full = readOn(full) ?: break
+        }
+        christmasPlaylist = full
+        val at = full.songs.indexOfFirst { it.videoId == last }
+        // Past the end, or no longer in the playlist: from the top, in order.
+        if (at < 0 || at + 1 >= full.songs.size) return full.copy(start = 0)
+        // Part-way in, the tracks before the start go after the last, so the
+        // whole playlist has to be in hand first.
+        while (full.continuation != null) {
+            full = readOn(full) ?: break
+        }
+        christmasPlaylist = full
+        val start = at + 1
+        return full.copy(
+            songs = full.songs.drop(start) + full.songs.take(start),
+            // All of it is queued here; nothing is left to page in after.
+            continuation = null,
+            start = 0,
+        )
+    }
+
+    /** [playlist] with its next page added, or null when that page will not load or the cap is reached. */
+    private suspend fun readOn(playlist: ChristmasPlaylist): ChristmasPlaylist? {
+        val token = playlist.continuation ?: return null
+        if (playlist.songs.size >= CHRISTMAS_MAX_TRACKS) return null
+        val page = YtMusicRepository.moreSongs(token).getOrNull() ?: return null
+        return playlist.copy(
+            songs = (playlist.songs + page.songs.playableChristmas()).distinctBy { it.videoId },
+            continuation = page.continuation,
+        )
+    }
+
+    private fun List<Song>.playableChristmas(): List<Song> = filter { it.videoId.isNotBlank() }
 
     /** Pops one page; returns false when there was nothing to pop. */
     fun closeDetail(): Boolean {

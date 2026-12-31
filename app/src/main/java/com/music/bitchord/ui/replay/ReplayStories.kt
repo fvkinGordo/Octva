@@ -2,6 +2,7 @@ package com.music.bitchord.ui.replay
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -221,27 +222,23 @@ fun ReplayStories(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        StoryFrame {
-            Stage(
-                pages = pages,
-                pagerState = pagerState,
-                summary = summary,
-                current = current,
-                progress = progress,
-                onHold = { held = it },
-                onStep = ::step,
-                onClose = onClose,
-                onShare = onShare,
-                palette = palette,
-                artwork = artwork,
-                page = page,
-            )
-        }
+        Stage(
+            pages = pages,
+            pagerState = pagerState,
+            summary = summary,
+            current = current,
+            progress = progress,
+            onHold = { held = it },
+            onStep = ::step,
+            onClose = onClose,
+            onShare = onShare,
+            palette = palette,
+            artwork = artwork,
+            page = page,
+        )
     }
 }
 
@@ -340,17 +337,31 @@ private fun Stage(
                 ),
         )
 
-        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
-            StoryPage(page = pages[index], summary = summary, onShare = onShare)
-        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { index ->
+                StoryPage(page = pages[index], summary = summary, onShare = onShare)
+            }
 
-        StoryChrome(
-            label = summary.localizedLabel(LocalContext.current),
-            count = pages.size,
-            current = current,
-            progress = progress.value,
-            onClose = onClose,
-        )
+            StoryChrome(
+                label = summary.localizedLabel(LocalContext.current),
+                onClose = onClose,
+            )
+
+            StoryDashIndicator(
+                count = pages.size,
+                current = current,
+                progress = { progress.value },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp, start = 76.dp, end = 76.dp)
+                    .height(44.dp),
+            )
+        }
     }
 }
 
@@ -365,67 +376,117 @@ private fun Stage(
 @Composable
 private fun StoryChrome(
     label: String,
-    count: Int,
-    current: Int,
-    progress: Float,
     onClose: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+    val replayTag = if (label.length == 4 && label.all { it.isDigit() }) {
+        "REPLAY'${label.takeLast(2)}"
+    } else {
+        "REPLAY · ${label.uppercase()}"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_logo),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+            Spacer(Modifier.width(9.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "Octva",
+                    fontSize = 15.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.W700,
+                    color = Color.White,
+                )
+                Text(
+                    text = replayTag,
+                    fontSize = 11.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.W900,
+                    letterSpacing = 0.6.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.16f))
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = stringResource(R.string.close_replay),
                 tint = Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Compact centered dash indicators anchored at the bottom of story screens
+ * (aligned vertically with the Share button) instead of full-width top bars.
+ */
+@Composable
+internal fun StoryDashIndicator(
+    count: Int,
+    current: Int,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { index ->
+            val active = index == current
+            val dashWidth by animateDpAsState(
+                targetValue = if (active) 20.dp else 8.dp,
+                animationSpec = tween(220),
+                label = "storyDashWidth",
+            )
+            Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .width(dashWidth)
+                    .height(3.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onClose)
-                    .padding(4.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(count) { index ->
-                Segment(
-                    fraction = when {
-                        index < current -> 1f
-                        index > current -> 0f
-                        else -> progress
-                    },
-                    modifier = Modifier.weight(1f),
-                )
+                    .background(Color.White.copy(alpha = 0.28f)),
+            ) {
+                when {
+                    index < current -> {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.White.copy(alpha = 0.85f)),
+                        )
+                    }
+                    active -> {
+                        val filled = progress().coerceIn(0f, 1f)
+                        if (filled > 0f) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(filled)
+                                    .fillMaxHeight()
+                                    .background(Color.White),
+                            )
+                        }
+                    }
+                }
             }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                // "Replay'26" for a year, which is the shape everyone knows this
-                // by. A month or "All time" has no two-digit form and is spelt
-                // out rather than truncated into nonsense.
-                text = if (label.length == 4 && label.all { it.isDigit() }) {
-                    "Replay ${label.takeLast(2)}"
-                } else {
-                    "Replay · $label"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
-            )
-            // The mark and the word together, the way the card carries it.
-            Icon(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = "BitChord",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White.copy(alpha = 0.9f),
-            )
         }
     }
 }

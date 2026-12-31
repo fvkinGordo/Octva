@@ -58,6 +58,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -218,6 +220,9 @@ fun FloatingTabBar(
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
     contentKey: Any? = null,
     mergeStandaloneWhenExpanded: Boolean = false,
+    tabsMorphProgress: Float = 0f,
+    hideTabsRowInExpanded: Boolean = false,
+    expandedTabsRowReservedHeight: Dp? = null,
     content: FloatingTabBarScope.() -> Unit
 ) {
     val scope = remember(contentKey) { FloatingTabBarScopeImpl().apply { content() } }
@@ -242,7 +247,8 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
-                    animatedVisibilityScope = this@AnimatedContent
+                    animatedVisibilityScope = this@AnimatedContent,
+                    tabsMorphProgress = tabsMorphProgress,
                 )
             } else {
                 ExpandedBar(
@@ -256,7 +262,10 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
-                    animatedVisibilityScope = this@AnimatedContent
+                    animatedVisibilityScope = this@AnimatedContent,
+                    tabsMorphProgress = tabsMorphProgress,
+                    hideTabsRow = hideTabsRowInExpanded,
+                    reservedTabsRowHeight = expandedTabsRowReservedHeight,
                 )
             }
         }
@@ -426,7 +435,8 @@ private fun SharedTransitionScope.InlineBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
-    animatedVisibilityScope: AnimatedVisibilityScope
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    tabsMorphProgress: Float = 0f,
 ) {
     val inlineTab = scope.getInlineTab(selectedTabKey)
     val standaloneTab = scope.standaloneTab
@@ -453,7 +463,14 @@ private fun SharedTransitionScope.InlineBar(
                 elevations = elevations,
                 animatedVisibilityScope = animatedVisibilityScope,
                 tabBarContentModifier = tabBarContentModifier,
-                modifier = Modifier
+                modifier = if (tabsMorphProgress > 0.001f) {
+                    Modifier.graphicsLayer {
+                        val p = tabsMorphProgress.coerceIn(0f, 1f)
+                        alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
+                    }
+                } else {
+                    Modifier
+                }
             )
         }
 
@@ -482,6 +499,13 @@ private fun SharedTransitionScope.InlineBar(
                 modifier = Modifier
                     .fillMaxHeight()
                     .aspectRatio(1f)
+                    .then(
+                        if (tabsMorphProgress > 0.001f) {
+                            Modifier.graphicsLayer { alpha = 0f }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
         }
     }
@@ -637,7 +661,10 @@ private fun SharedTransitionScope.ExpandedBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
-    animatedVisibilityScope: AnimatedVisibilityScope
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    tabsMorphProgress: Float = 0f,
+    hideTabsRow: Boolean = false,
+    reservedTabsRowHeight: Dp? = null,
 ) {
     val standaloneTab = scope.standaloneTab.takeUnless { mergeStandalone }
     val pillTabs = scope.standaloneTab
@@ -665,45 +692,74 @@ private fun SharedTransitionScope.ExpandedBar(
             )
         }
 
-        // Full width, and the tab pill takes whatever the standalone tab leaves,
-        // so the expanded bar measures the same as the app's plain nav bar
-        // instead of shrinking to a narrow centred cluster. It also removes the
-        // overflow this row used to be able to hit: the pill is now given a
-        // width to divide rather than growing past the screen to fit its labels.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Max)
-        ) {
-            if (hasTabGroup) {
-                ExpandedTabs(
-                    scope = scope,
-                    tabs = pillTabs,
-                    selectedTabKey = selectedTabKey,
-                    shapes = shapes,
-                    sizes = sizes,
-                    colors = colors,
-                    elevations = elevations,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    tabBarContentModifier = tabBarContentModifier,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        if (hideTabsRow) {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(reservedTabsRowHeight ?: 48.dp)
+            )
+        } else {
+            // Full width, and the tab pill takes whatever the standalone tab leaves,
+            // so the expanded bar measures the same as the app's plain nav bar
+            // instead of shrinking to a narrow centred cluster. It also removes the
+            // overflow this row used to be able to hit: the pill is now given a
+            // width to divide rather than growing past the screen to fit its labels.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max)
+            ) {
+                if (hasTabGroup) {
+                    ExpandedTabs(
+                        scope = scope,
+                        tabs = pillTabs,
+                        selectedTabKey = selectedTabKey,
+                        shapes = shapes,
+                        sizes = sizes,
+                        colors = colors,
+                        elevations = elevations,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        tabBarContentModifier = tabBarContentModifier,
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(
+                                if (tabsMorphProgress > 0.001f) {
+                                    Modifier.graphicsLayer {
+                                        val p = tabsMorphProgress.coerceIn(0f, 1f)
+                                        alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
+                                        translationX = -size.width * 0.25f * p
+                                        scaleX = 1f - 0.14f * p
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    )
+                }
 
-            if (standaloneTab != null) {
-                ExpandedStandaloneTab(
-                    standaloneTab = standaloneTab,
-                    shapes = shapes,
-                    colors = colors,
-                    elevations = elevations,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    tabBarContentModifier = tabBarContentModifier,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .aspectRatio(1f)
-                )
+                if (standaloneTab != null) {
+                    ExpandedStandaloneTab(
+                        standaloneTab = standaloneTab,
+                        shapes = shapes,
+                        colors = colors,
+                        elevations = elevations,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        tabBarContentModifier = tabBarContentModifier,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(1f)
+                            .then(
+                                if (tabsMorphProgress > 0.001f) {
+                                    Modifier.graphicsLayer { alpha = 0f }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    )
+                }
             }
         }
     }
@@ -882,6 +938,7 @@ private fun SharedTransitionScope.ExpandedTabs(
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
                         .onSizeChanged { rowSize = it }

@@ -246,7 +246,8 @@ fun SettingsScreen(
     val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectAsStateWithLifecycle()
     val automixModels by AutomixModels.state.collectAsStateWithLifecycle()
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
-    val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val automixSameAlbum by AppSettings.automixSameAlbum.collectAsStateWithLifecycle()
+    val smartTrackBuffering by AppSettings.smartTrackBuffering.collectAsStateWithLifecycle()
     val sleepTimerFadeOut by AppSettings.sleepTimerFadeOut.collectAsStateWithLifecycle()
     val dolbyAtmos by AppSettings.dolbyAtmos.collectAsStateWithLifecycle()
     val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
@@ -263,6 +264,7 @@ fun SettingsScreen(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val navBarLabelMode by AppSettings.navBarLabelMode.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
@@ -511,6 +513,17 @@ fun SettingsScreen(
                         onClick = onAccountScrobbling,
                     )
                 }
+                // Replay lives here under the profile icon so Library stays
+                // dedicated to pinned albums/playlists and saved collections.
+                val replayTitle = stringResource(R.string.replay)
+                row(replayTitle, "stats", "history", "wrapped") {
+                    SettingsRow(
+                        icon = SfIcons.BarChart,
+                        title = replayTitle,
+                        subtitle = stringResource(R.string.replay_subtitle),
+                        onClick = onOpenReplay,
+                    )
+                }
                 // Sits with the account rather than with Playback: a party is up to
                 // five signed-in people, and being signed in is the whole of what
                 // the row needs before it will do anything.
@@ -670,7 +683,7 @@ fun SettingsScreen(
                     title = exportDownloadsTitle,
                     checked = exportDownloads,
                     onCheckedChange = AppSettings::setExportDownloads,
-                    subtitle = "Music/BitChord".takeIf { exportDownloads },
+                    subtitle = "Music/Octva".takeIf { exportDownloads },
                 )
             }
             val syncPlaylistsTitle = stringResource(R.string.sync_downloaded_playlists)
@@ -848,8 +861,10 @@ fun SettingsScreen(
             val automixTitle = stringResource(R.string.automix)
             val artTransitionTitle = stringResource(R.string.automix_art_transition)
             val miniArtTransitionTitle = stringResource(R.string.automix_mini_art_transition)
+            val automixSameAlbumTitle = stringResource(R.string.automix_same_album)
             row(
                 automixTitle, "crossfade", "smart fade", "mix", "beta",
+                automixSameAlbumTitle.takeIf { smartFade }, "album".takeIf { smartFade }, "gapless".takeIf { smartFade },
                 artTransitionTitle.takeIf { smartFade }, miniArtTransitionTitle.takeIf { smartFade },
             ) {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -871,6 +886,14 @@ fun SettingsScreen(
                     if (smartFade) {
                         val artwork by AppSettings.autoMixArtwork.collectAsStateWithLifecycle()
                         SettingsSubRow(
+                            title = automixSameAlbumTitle,
+                            subtitle = stringResource(R.string.automix_same_album_subtitle),
+                            checked = automixSameAlbum,
+                            onCheckedChange = AppSettings::setAutomixSameAlbum,
+                            enabled = !bitPerfectReady,
+                            subtitleEndPadding = 12.dp,
+                        )
+                        SettingsSubRow(
                             title = artTransitionTitle,
                             subtitle = stringResource(R.string.automix_art_transition_subtitle),
                             checked = artwork.artTransition,
@@ -891,12 +914,17 @@ fun SettingsScreen(
                 }
             }
             // Karaoke is opt-in while in beta: it works every song out on the phone as it
-            // plays, which only a fast one keeps up with, and it runs hot doing it. Turning
-            // it on says so first; turning it off needs no warning.
+            // plays, which only a fast one keeps up with for all four stems (a slower one
+            // finds the vocals alone), and it runs hot doing it. Turning it on says so
+            // first; turning it off needs no warning.
             val karaokeTitle = stringResource(R.string.karaoke_setting)
             row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
                 val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
                 val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported
+                    .collectAsStateWithLifecycle()
+                val karaokeVocalsOnly by com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly
+                    .collectAsStateWithLifecycle()
+                val karaokeShortfalls by com.music.bitchord.playback.karaoke.KaraokeDevice.shortfalls
                     .collectAsStateWithLifecycle()
                 val setKaraoke = { on: Boolean ->
                     if (on) KaraokeAlert.asking = true else AppSettings.setKaraokeFeature(false)
@@ -906,8 +934,35 @@ fun SettingsScreen(
                     title = karaokeTitle,
                     badge = stringResource(R.string.beta),
                     subtitle = stringResource(
-                        if (karaokeUnsupported) R.string.karaoke_setting_unsupported else R.string.karaoke_setting_subtitle,
+                        when {
+                            karaokeUnsupported -> R.string.karaoke_setting_unsupported
+                            karaokeVocalsOnly -> R.string.karaoke_setting_vocals_only
+                            else -> R.string.karaoke_setting_subtitle
+                        },
                     ),
+                    // On the vocals alone, every check the phone failed for the stems, with
+                    // what it measured, under the line that says so.
+                    subtitleContent = if (!karaokeUnsupported && karaokeVocalsOnly && karaokeShortfalls.isNotEmpty()) {
+                        {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.karaoke_setting_vocals_only),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                for (shortfall in karaokeShortfalls) {
+                                    Text(
+                                        text = "• " + karaokeShortfallText(shortfall),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     trailing = { IosSwitch(checked = karaokeFeature, onCheckedChange = setKaraoke) },
                     onClick = { setKaraoke(!karaokeFeature) },
                 )
@@ -982,33 +1037,20 @@ fun SettingsScreen(
                     )
                 }
             }
-            val skipSilenceTitle = stringResource(R.string.skip_silence)
-            row(skipSilenceTitle, "silence") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.VolumeOff,
-                        title = skipSilenceTitle,
-                        // Silence skipping is Media3's own processor, and
-                        // `DefaultAudioSink.configure` appends that processor list
-                        // only on its 16-bit branch — the float branch gets the
-                        // format converter and nothing else. So on a float track
-                        // this switch really does nothing, and the row says so
-                        // rather than letting someone toggle it and wonder. The
-                        // equaliser is unaffected: it runs upstream of that sink.
-                        subtitle = if (outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
-                            stringResource(R.string.skip_silence_float_subtitle)
-                        } else {
-                            stringResource(R.string.skip_silence_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = skipSilence,
-                                onCheckedChange = AppSettings::setSkipSilence,
-                            )
-                        },
-                        onClick = { AppSettings.setSkipSilence(!skipSilence) },
-                    )
-                }
+            val smartTrackBufferingTitle = stringResource(R.string.smart_track_buffering)
+            row(smartTrackBufferingTitle, "buffer", "buffering", "offline", "download", "network", "storage") {
+                SettingsRow(
+                    icon = SfIcons.Download,
+                    title = smartTrackBufferingTitle,
+                    subtitle = stringResource(R.string.smart_track_buffering_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = smartTrackBuffering,
+                            onCheckedChange = AppSettings::setSmartTrackBuffering,
+                        )
+                    },
+                    onClick = { AppSettings.setSmartTrackBuffering(!smartTrackBuffering) },
+                )
             }
             val hapticFeedbackTitle = stringResource(R.string.haptic_feedback)
             row(hapticFeedbackTitle, "haptic", "vibration", "feedback", "touch", "watch") {
@@ -1339,6 +1381,20 @@ fun SettingsScreen(
                         onCheckedChange = AppSettings::setProgressiveBlur,
                     )
                 }
+            }
+            val navBarLabelsTitle = stringResource(R.string.nav_bar_labels)
+            row(navBarLabelsTitle, "dock", "tabs", "icons", "labels", "barra", "iconos") {
+                SettingsRow(icon = SfIcons.Appearance, title = navBarLabelsTitle)
+                SegmentedControl(
+                    options = listOf(
+                        stringResource(R.string.nav_bar_labels_always),
+                        stringResource(R.string.nav_bar_labels_selected),
+                        stringResource(R.string.nav_bar_labels_icons_only),
+                    ),
+                    selectedIndex = AppSettings.NavBarLabelMode.entries.indexOf(navBarLabelMode),
+                    onSelect = { AppSettings.setNavBarLabelMode(AppSettings.NavBarLabelMode.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
             }
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
@@ -2066,7 +2122,7 @@ fun SettingsScreen(
                         .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    AppIcon.entries.forEach { option ->
+                    AppIcon.available().forEach { option ->
                         val selected = option == selectedIcon
                         Column(
                             modifier = Modifier
@@ -2143,29 +2199,28 @@ fun SettingsScreen(
         if (section == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
-                append("bitchord $version  ")
+                append("Octva $version  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
                         color = MaterialTheme.colorScheme.primary,
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://github.com/fvkinGordo/Octva", linkStyles)) {
                     append("GitHub")
                 }
                 append("  ")
+                withLink(LinkAnnotation.Url("https://github.com/fvkinGordo", linkStyles)) {
+                    append("fvkinGordo")
+                }
+                append("\nBased on ")
+                withLink(LinkAnnotation.Url("https://github.com/TeamBitChord/BitChord", linkStyles)) {
+                    append("BitChord")
+                }
+                append(" by ")
                 withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx", linkStyles)) {
-                    append("Developer")
+                    append("Kusha")
                 }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://discord.gg/pDdKfrdHY6", linkStyles)) {
-                    append("Discord")
-                }
-                append("  ")
-                withLink(LinkAnnotation.Url("https://bitchord.kushagrasingh.in/", linkStyles)) {
-                    append("Website")
-                }
-                append("\n~YouTube Music & Listen Together Backend")
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -3415,5 +3470,24 @@ internal fun <T> ChoiceGroup(
                 }
             }
         }
+    }
+}
+
+/** One check this phone failed for Karaoke's stems, with what it measured and what it needs. */
+@Composable
+private fun karaokeShortfallText(shortfall: com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall): String {
+    val device = com.music.bitchord.playback.karaoke.KaraokeDevice
+    return when (shortfall) {
+        com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.LowRamDevice ->
+            stringResource(R.string.karaoke_reason_low_ram)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Memory ->
+            stringResource(R.string.karaoke_reason_memory, "%.1f".format(shortfall.bytes / 1e9), device.REQUIRED_MEMORY_GB)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Cores ->
+            stringResource(R.string.karaoke_reason_cores, shortfall.count, device.REQUIRED_CORES)
+        com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Not64Bit ->
+            stringResource(R.string.karaoke_reason_32bit)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.TooSlow -> shortfall.speed?.let {
+            stringResource(R.string.karaoke_reason_too_slow, "%.2f".format(it), shortfall.threads, "%.1f".format(device.REQUIRED_SPEED))
+        } ?: stringResource(R.string.karaoke_reason_too_slow_untimed)
     }
 }

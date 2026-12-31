@@ -62,6 +62,8 @@ object NerdStats {
         val pcmDataRateKbps: Int? = null,
         /** The queue item this describes; see [publish]. */
         val mediaId: String? = null,
+        /** True when bytes are served out of the disk cache while [sourceName] names the original provider. */
+        val fromCache: Boolean = false,
     ) {
         /**
          * Whether what arrived is measurably worse than what was promised.
@@ -333,6 +335,9 @@ object NerdStats {
             sources[trackId] = source
         }
     }
+
+    /** [Snapshot.sourceName] for a track playing off a file on the device. */
+    const val LOCAL_SOURCE = "Local Storage"
 
     fun recordSource(mediaId: String?, source: String?) {
         if (mediaId.isNullOrBlank() || source.isNullOrBlank()) return

@@ -183,6 +183,8 @@ object Http {
         .retryOnConnectionFailure(true)
         .dispatcher(Dispatcher(dispatcherExecutor).apply { maxRequestsPerHost = 16 })
         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+        // In-process virtual HTTPS streams for native Tidal DASH and Deezer stripe playback.
+        .addInterceptor(NativeStreamRegistry.interceptor)
         // YouTube on IPv4 only, on networks where the families split its link
         // from its media; everything else resolves as the system does.
         .dns(YouTubeAddressFamily.dns)

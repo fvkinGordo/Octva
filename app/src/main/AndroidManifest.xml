@@ -6,6 +6,8 @@
     <!-- Tells Wi-Fi from mobile data, so the matching quality ceiling applies. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The lock screen player starts from the background when the screen turns off. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Saving a track to Music outlives the screen it was asked from. -->
@@ -154,6 +156,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.BitChord">
             <intent-filter>
@@ -314,11 +317,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherMonochrome"
+            android:name=".LauncherOctvaMonoDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_monochrome"
-            android:roundIcon="@mipmap/ic_monochrome"
+            android:icon="@mipmap/ic_octva_mono_dark"
+            android:roundIcon="@mipmap/ic_octva_mono_dark"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -328,11 +331,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherGlassLight"
+            android:name=".LauncherOctvaMonoLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_liquid_glass"
-            android:roundIcon="@mipmap/ic_liquid_glass"
+            android:icon="@mipmap/ic_octva_mono_light"
+            android:roundIcon="@mipmap/ic_octva_mono_light"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -342,11 +345,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherGlassDark"
+            android:name=".LauncherOctvaSamsungMonoDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_liquid_glass_dark"
-            android:roundIcon="@mipmap/ic_liquid_glass_dark"
+            android:icon="@mipmap/ic_octva_samsung_mono_dark"
+            android:roundIcon="@mipmap/ic_octva_samsung_mono_dark"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -356,11 +359,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherGlassClear"
+            android:name=".LauncherOctvaSamsungMonoLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_liquid_glass_clear"
-            android:roundIcon="@mipmap/ic_liquid_glass_clear"
+            android:icon="@mipmap/ic_octva_samsung_mono_light"
+            android:roundIcon="@mipmap/ic_octva_samsung_mono_light"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -370,11 +373,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherGlassClearDark"
+            android:name=".LauncherOctvaSamsungIndigo"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_liquid_glass_clear_dark"
-            android:roundIcon="@mipmap/ic_liquid_glass_clear_dark"
+            android:icon="@mipmap/ic_octva_samsung_indigo"
+            android:roundIcon="@mipmap/ic_octva_samsung_indigo"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -384,11 +387,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungGlass"
+            android:name=".LauncherOctvaSamsungGlassLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_glass"
-            android:roundIcon="@mipmap/ic_samsung_glass"
+            android:icon="@mipmap/ic_octva_samsung_glass_light"
+            android:roundIcon="@mipmap/ic_octva_samsung_glass_light"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -398,11 +401,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungGlassDark"
+            android:name=".LauncherOctvaSamsungGlassDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_glass_dark"
-            android:roundIcon="@mipmap/ic_samsung_glass_dark"
+            android:icon="@mipmap/ic_octva_samsung_glass_dark"
+            android:roundIcon="@mipmap/ic_octva_samsung_glass_dark"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -412,11 +415,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungGlassClear"
+            android:name=".LauncherOctvaSamsungPixelArt"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_glass_clear"
-            android:roundIcon="@mipmap/ic_samsung_glass_clear"
+            android:icon="@mipmap/ic_octva_samsung_pixel_art"
+            android:roundIcon="@mipmap/ic_octva_samsung_pixel_art"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -426,11 +429,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungGlassClearDark"
+            android:name=".LauncherOctvaSamsungTerminal"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_glass_clear_dark"
-            android:roundIcon="@mipmap/ic_samsung_glass_clear_dark"
+            android:icon="@mipmap/ic_octva_samsung_terminal"
+            android:roundIcon="@mipmap/ic_octva_samsung_terminal"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -440,11 +443,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelGlass"
+            android:name=".LauncherOctvaSamsungCd"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_glass"
-            android:roundIcon="@mipmap/ic_pixel_glass"
+            android:icon="@mipmap/ic_octva_samsung_cd"
+            android:roundIcon="@mipmap/ic_octva_samsung_cd"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -454,11 +457,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelGlassDark"
+            android:name=".LauncherOctvaSamsungCassette"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_glass_dark"
-            android:roundIcon="@mipmap/ic_pixel_glass_dark"
+            android:icon="@mipmap/ic_octva_samsung_cassette"
+            android:roundIcon="@mipmap/ic_octva_samsung_cassette"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -468,11 +471,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelGlassClear"
+            android:name=".LauncherOctvaSamsungBlueprint"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_glass_clear"
-            android:roundIcon="@mipmap/ic_pixel_glass_clear"
+            android:icon="@mipmap/ic_octva_samsung_blueprint"
+            android:roundIcon="@mipmap/ic_octva_samsung_blueprint"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -482,11 +485,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelGlassClearDark"
+            android:name=".LauncherOctvaPixelMonoDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_glass_clear_dark"
-            android:roundIcon="@mipmap/ic_pixel_glass_clear_dark"
+            android:icon="@mipmap/ic_octva_pixel_mono_dark"
+            android:roundIcon="@mipmap/ic_octva_pixel_mono_dark"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -496,11 +499,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherNeonSilver"
+            android:name=".LauncherOctvaPixelMonoLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_neon_silver"
-            android:roundIcon="@mipmap/ic_neon_silver"
+            android:icon="@mipmap/ic_octva_pixel_mono_light"
+            android:roundIcon="@mipmap/ic_octva_pixel_mono_light"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -510,11 +513,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherNeonCyan"
+            android:name=".LauncherOctvaPixelIndigo"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_neon_cyan"
-            android:roundIcon="@mipmap/ic_neon_cyan"
+            android:icon="@mipmap/ic_octva_pixel_indigo"
+            android:roundIcon="@mipmap/ic_octva_pixel_indigo"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -524,11 +527,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherNeonViolet"
+            android:name=".LauncherOctvaPixelGlassLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_neon_violet"
-            android:roundIcon="@mipmap/ic_neon_violet"
+            android:icon="@mipmap/ic_octva_pixel_glass_light"
+            android:roundIcon="@mipmap/ic_octva_pixel_glass_light"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -538,11 +541,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungNeonSilver"
+            android:name=".LauncherOctvaPixelGlassDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_neon_silver"
-            android:roundIcon="@mipmap/ic_samsung_neon_silver"
+            android:icon="@mipmap/ic_octva_pixel_glass_dark"
+            android:roundIcon="@mipmap/ic_octva_pixel_glass_dark"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -552,11 +555,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungNeonCyan"
+            android:name=".LauncherOctvaPixelPixelArt"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_neon_cyan"
-            android:roundIcon="@mipmap/ic_samsung_neon_cyan"
+            android:icon="@mipmap/ic_octva_pixel_pixel_art"
+            android:roundIcon="@mipmap/ic_octva_pixel_pixel_art"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -566,11 +569,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherSamsungNeonViolet"
+            android:name=".LauncherOctvaPixelTerminal"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_samsung_neon_violet"
-            android:roundIcon="@mipmap/ic_samsung_neon_violet"
+            android:icon="@mipmap/ic_octva_pixel_terminal"
+            android:roundIcon="@mipmap/ic_octva_pixel_terminal"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -580,11 +583,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelNeonSilver"
+            android:name=".LauncherOctvaPixelCd"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_neon_silver"
-            android:roundIcon="@mipmap/ic_pixel_neon_silver"
+            android:icon="@mipmap/ic_octva_pixel_cd"
+            android:roundIcon="@mipmap/ic_octva_pixel_cd"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -594,11 +597,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelNeonCyan"
+            android:name=".LauncherOctvaPixelCassette"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_neon_cyan"
-            android:roundIcon="@mipmap/ic_pixel_neon_cyan"
+            android:icon="@mipmap/ic_octva_pixel_cassette"
+            android:roundIcon="@mipmap/ic_octva_pixel_cassette"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -608,11 +611,151 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherPixelNeonViolet"
+            android:name=".LauncherOctvaPixelBlueprint"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_pixel_neon_violet"
-            android:roundIcon="@mipmap/ic_pixel_neon_violet"
+            android:icon="@mipmap/ic_octva_pixel_blueprint"
+            android:roundIcon="@mipmap/ic_octva_pixel_blueprint"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosMonoDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_mono_dark"
+            android:roundIcon="@mipmap/ic_octva_ios_mono_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosMonoLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_mono_light"
+            android:roundIcon="@mipmap/ic_octva_ios_mono_light"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosIndigo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_indigo"
+            android:roundIcon="@mipmap/ic_octva_ios_indigo"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosGlassLight"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_glass_light"
+            android:roundIcon="@mipmap/ic_octva_ios_glass_light"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosGlassDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_glass_dark"
+            android:roundIcon="@mipmap/ic_octva_ios_glass_dark"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosPixelArt"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_pixel_art"
+            android:roundIcon="@mipmap/ic_octva_ios_pixel_art"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosTerminal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_terminal"
+            android:roundIcon="@mipmap/ic_octva_ios_terminal"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosCd"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_cd"
+            android:roundIcon="@mipmap/ic_octva_ios_cd"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosCassette"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_cassette"
+            android:roundIcon="@mipmap/ic_octva_ios_cassette"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherOctvaIosBlueprint"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_octva_ios_blueprint"
+            android:roundIcon="@mipmap/ic_octva_ios_blueprint"
             android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>

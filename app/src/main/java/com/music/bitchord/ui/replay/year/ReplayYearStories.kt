@@ -69,6 +69,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,8 +79,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.replay.BACK_ZONE
-import com.music.bitchord.ui.replay.Segment
-import com.music.bitchord.ui.replay.StoryFrame
+import com.music.bitchord.ui.replay.StoryDashIndicator
 import com.music.bitchord.ui.replay.rotated
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -222,96 +222,101 @@ fun ReplayYearStories(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        StoryFrame {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF17171A))
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                held = true
-                                tryAwaitRelease()
-                                held = false
-                            },
-                            // See ReplayStories: without it every press is a tap.
-                            onLongPress = {},
-                            onTap = { offset -> if (ready) step(offset.x >= size.width * BACK_ZONE) },
-                        )
-                    }
-                    .pointerInput(Unit) {
-                        var dragged = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { dragged = 0f },
-                            onHorizontalDrag = { change, amount ->
-                                dragged += amount
-                                change.consume()
-                            },
-                            onDragEnd = {
-                                if (ready && abs(dragged) > SWIPE_PX) step(ahead = dragged < 0)
-                            },
-                        )
+            .background(Color(0xFF17171A))
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        held = true
+                        tryAwaitRelease()
+                        held = false
                     },
-            ) {
-                YearBackdrop(slide, palette)
+                    // See ReplayStories: without it every press is a tap.
+                    onLongPress = {},
+                    onTap = { offset -> if (ready) step(offset.x >= size.width * BACK_ZONE) },
+                )
+            }
+            .pointerInput(Unit) {
+                var dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onHorizontalDrag = { change, amount ->
+                        dragged += amount
+                        change.consume()
+                    },
+                    onDragEnd = {
+                        if (ready && abs(dragged) > SWIPE_PX) step(ahead = dragged < 0)
+                    },
+                )
+            },
+    ) {
+        YearBackdrop(slide, palette)
 
-                if (!ready) {
-                    Building()
-                } else {
-                    AnimatedContent(
-                        targetState = index,
-                        transitionSpec = { transitionInto(slides[targetState], forward, reduceMotion) },
-                        label = "year-slide",
-                    ) { shown ->
-                        val live = shown == index
-                        val clock = remember(live, reduceMotion, beats) {
-                            // A card on its way out stays as it finished rather
-                            // than replaying its entrance as it leaves.
-                            if (live) SlideClock({ progress * PAGE_MS }, reduceMotion, beats)
-                            else SlideClock({ Float.MAX_VALUE / 4f }, reduceMotion)
-                        }
-                        androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
-                            YearSlideContent(slides[shown], year, palette)
-                        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            if (!ready) {
+                Building()
+            } else {
+                AnimatedContent(
+                    targetState = index,
+                    transitionSpec = { transitionInto(slides[targetState], forward, reduceMotion) },
+                    label = "year-slide",
+                ) { shown ->
+                    val live = shown == index
+                    val clock = remember(live, reduceMotion, beats) {
+                        // A card on its way out stays as it finished rather
+                        // than replaying its entrance as it leaves.
+                        if (live) SlideClock({ progress * PAGE_MS }, reduceMotion, beats)
+                        else SlideClock({ Float.MAX_VALUE / 4f }, reduceMotion)
+                    }
+                    androidx.compose.runtime.CompositionLocalProvider(LocalSlideClock provides clock) {
+                        YearSlideContent(slides[shown], year, palette)
                     }
                 }
+            }
 
-                YearChrome(
-                    year = year.year,
+            YearChrome(
+                year = year.year,
+                count = slides.size,
+                current = index,
+                progress = { progress },
+                muted = muted,
+                onMute = {
+                    muted = !muted
+                    writeMuted(context, muted)
+                },
+                onClose = onClose,
+            )
+
+            if (ready) {
+                StoryDashIndicator(
                     count = slides.size,
                     current = index,
                     progress = { progress },
-                    muted = muted,
-                    onMute = {
-                        muted = !muted
-                        writeMuted(context, muted)
-                    },
-                    onClose = onClose,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp, start = 76.dp, end = 76.dp)
+                        .height(44.dp),
                 )
-
-                if (ready) {
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 20.dp, bottom = 18.dp)
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.18f))
-                            .clickable { onShare(slide) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.IosShare,
-                            contentDescription = stringResource(R.string.share_my_replay),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 18.dp)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.18f))
+                        .clickable { onShare(slide) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.IosShare,
+                        contentDescription = stringResource(R.string.share_my_replay),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
@@ -403,59 +408,77 @@ private fun YearChrome(
     still: Boolean = false,
 ) {
     val controls = if (still) Modifier.alpha(0f) else Modifier
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+    val replayTag = remember(year) { "REPLAY'" + (year % 100).toString().padStart(2, '0') }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp).then(controls),
-            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                contentDescription = stringResource(if (muted) R.string.replay_year_unmute else R.string.replay_year_mute),
-                tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onMute).padding(4.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.close_replay),
-                tint = Color.White,
-                modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClose).padding(4.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = controls) {
-            repeat(count) { i ->
-                // Only the current segment reads the clock, so only it redraws per frame.
-                if (i == current) {
-                    Segment(fraction = progress(), modifier = Modifier.weight(1f))
-                } else {
-                    Segment(fraction = if (i < current) 1f else 0f, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Replay ${year % 100}",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
                 painter = painterResource(R.drawable.ic_logo),
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
+                tint = Color.White,
+                modifier = Modifier.size(26.dp),
             )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = "BitChord",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White.copy(alpha = 0.9f),
-            )
+            Spacer(Modifier.width(9.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "Octva",
+                    fontSize = 15.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.W700,
+                    color = Color.White,
+                )
+                Text(
+                    text = replayTag,
+                    fontSize = 11.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.W900,
+                    letterSpacing = 0.6.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+        Row(
+            modifier = controls,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .clickable(onClick = onMute),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                    contentDescription = stringResource(if (muted) R.string.replay_year_unmute else R.string.replay_year_mute),
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.16f))
+                    .clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.close_replay),
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

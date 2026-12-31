@@ -69,7 +69,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import com.music.bitchord.ui.components.libraryGrid
-import com.music.bitchord.ui.components.MOTION_FRAME_GAP_MS
+import com.music.bitchord.ui.components.awaitMotionTick
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import com.music.bitchord.ui.components.LIBRARY_GRID_SPACING
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -660,25 +663,92 @@ private fun String?.whenArtworkReady(): String? = if (LocalArtworkImages.current
 private const val STATION_PERIOD_MS = 9_000
 
 /**
+ * Whether the page has gone untouched long enough for its drawn artwork to
+ * rest — see [rememberPageRest]. Asked rather than provided, as
+ * [LocalArtworkScrolling] is and for the same reason. The cards' clips don't
+ * ask: they are the cover itself, not decoration on it.
+ */
+internal val LocalArtworkResting = staticCompositionLocalOf<() -> Boolean> { { false } }
+
+/** How long Home's artwork keeps moving after the last touch. */
+private const val PAGE_REST_AFTER_MS = 12_000L
+
+/** Whether a page is at rest, and the touches that keep it from it. */
+@Stable
+internal class PageRest {
+    var resting by mutableStateOf(false)
+        private set
+    private var lastTouchNanos = System.nanoTime()
+
+    fun touched() {
+        lastTouchNanos = System.nanoTime()
+        resting = false
+    }
+
+    /** Returns once nothing has touched the page for [PAGE_REST_AFTER_MS]. */
+    suspend fun restWhenUntouched() {
+        while (true) {
+            val left = PAGE_REST_AFTER_MS - (System.nanoTime() - lastTouchNanos) / 1_000_000L
+            if (left <= 0) break
+            delay(left)
+        }
+        resting = true
+    }
+}
+
+/**
+ * Lets a page's endless artwork come to rest once nobody is touching it. Each
+ * frame of it redraws the page and the glass over it, and a page left open on
+ * a table was redrawn for as long as the screen stayed on. Starts over
+ * whenever [active] comes back, so the page moves again on every return to it.
+ */
+@Composable
+internal fun rememberPageRest(active: Boolean): PageRest {
+    val rest = remember { PageRest() }
+    LaunchedEffect(rest, active) {
+        if (!active) return@LaunchedEffect
+        rest.touched()
+        while (true) {
+            rest.restWhenUntouched()
+            snapshotFlow { rest.resting }.first { !it }
+        }
+    }
+    return rest
+}
+
+/** Reports every touch on the page to [rest], without taking any from what is under it. */
+internal fun Modifier.wakes(rest: PageRest): Modifier = pointerInput(rest) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent(PointerEventPass.Initial)
+            rest.touched()
+        }
+    }
+}
+
+/**
  * A 0→1 loop of [periodMs], held wherever it is while [LocalArtworkMotion] is
- * off or [LocalArtworkScrolling] says a scroll is on, and carried on from
- * there after: a loop that went back to its first frame at every scroll would
- * jump. Read it only inside a draw lambda: then a frame of the loop costs a
- * redraw of that one canvas and never a recomposition.
+ * off, [LocalArtworkScrolling] says a scroll is on or [LocalArtworkResting]
+ * that the page is at rest, and carried on from there after: a loop that went
+ * back to its first frame at every scroll would jump. "Reduce animation" holds
+ * it for good. Read it only inside a draw lambda: then a frame of the loop
+ * costs a redraw of that one canvas and never a recomposition.
  */
 @Composable
 private fun loopPhase(periodMs: Int): State<Float> {
     val phase = remember { mutableFloatStateOf(0f) }
-    val running = LocalArtworkMotion.current
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val running = LocalArtworkMotion.current && !reduceAnimation
     val scrolling = LocalArtworkScrolling.current
-    LaunchedEffect(running, periodMs, scrolling) {
+    val resting = LocalArtworkResting.current
+    LaunchedEffect(running, periodMs, scrolling, resting) {
         if (!running) return@LaunchedEffect
         var last = Long.MIN_VALUE
         while (true) {
-            if (scrolling()) {
+            if (scrolling() || resting()) {
                 // No frames asked for until it's over, so nothing is redrawn;
                 // the time spent waiting isn't counted toward the loop.
-                snapshotFlow { scrolling() }.first { !it }
+                snapshotFlow { scrolling() || resting() }.first { !it }
                 last = Long.MIN_VALUE
             }
             withFrameNanos { now ->
@@ -688,8 +758,8 @@ private fun loopPhase(periodMs: Int): State<Float> {
                 last = now
             }
             // A nine-second breath doesn't need every vsync, and each frame of
-            // it redraws the page under the glass — see MOTION_FRAME_GAP_MS.
-            delay(MOTION_FRAME_GAP_MS)
+            // it redraws the page under the glass.
+            awaitMotionTick()
         }
     }
     return phase

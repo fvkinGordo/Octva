@@ -23,6 +23,26 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.util.lerp
+import com.music.bitchord.ui.utils.containSheetGestures
+import kotlin.math.roundToInt
 
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.animation.animateContentSize
@@ -43,6 +63,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -64,13 +85,26 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkAt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CastConnected
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Laptop
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Person
@@ -88,6 +122,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -368,6 +403,7 @@ internal fun PlaybackQualityLabel(
     song: Song,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
+    onOpenInfo: (NerdStats.Snapshot, Rect) -> Unit = { _, _ -> },
 ) {
     val wifiQuality by PlayerSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
@@ -395,6 +431,7 @@ internal fun PlaybackQualityLabel(
         losslessRequested = effectiveQuality == AudioQuality.LOSSLESS,
         nerdStats = nerdStats,
         modifier = modifier,
+        onOpenInfo = onOpenInfo,
     )
 }
 
@@ -697,27 +734,18 @@ internal fun TransportRow(
             skipMotion = previousMotion,
             skipPrevious = true,
         )
-        if (isLoading) {
-            // Same footprint as the play/pause target — a smaller box here
-            // would shunt everything below it on every load.
-            Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    color = Color.White,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
-                )
-            }
-        } else {
-            TransportGlyph(
-                icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
-                contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
-                size = playSize,
-                touchSize = playTouch,
-                onClick = onPlayPause,
-                haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
-                playPauseMotion = playPauseMotion,
-            )
-        }
+        // While the stream resolves and buffers, the play button stays in place and
+        // breathes gently rather than swapping for a spinner.
+        TransportGlyph(
+            icon = if (isPlaying) Res.drawable.ic_player_pause else Res.drawable.ic_player_play,
+            contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
+            size = playSize,
+            touchSize = playTouch,
+            onClick = onPlayPause,
+            haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
+            playPauseMotion = playPauseMotion,
+            breathing = isLoading,
+        )
         TransportGlyph(
             icon = Res.drawable.ic_player_next,
             contentDescription = stringResource(Res.string.widget_next),
@@ -840,63 +868,86 @@ internal fun PlayerActionRow(
                 onParty = onListenTogether,
                 onOpenMembers = onOpenListenTogetherMembers,
             )
-            val (badgeIcon, badgeStatus) = when {
-                repeatMode == RepeatModes.ONE -> BitChordIcons.QueueRepeatOne to Res.string.repeat_one
-                shuffleEnabled -> BitChordIcons.QueueShuffle to Res.string.shuffle_on
-                repeatMode == RepeatModes.ALL -> BitChordIcons.QueueRepeat to Res.string.repeat_all
-                else -> null to null
-            }
-            // AutoPlay takes the opposite corner, so it shows beside whichever
-            // of shuffle and repeat is up rather than competing for one spot.
-            val anyBadge = badgeIcon != null || autoplayEnabled
-            // Keep the glyphs' shared artwork blend, but lay the press disc
-            // behind that layer so its translucency isn't dodged with the ink.
-            val blendInParent = anyBadge && LocalPlayerChrome.current
-            val status = listOfNotNull(
-                badgeStatus?.let { stringResource(it) },
-                if (autoplayEnabled) stringResource(Res.string.autoplay_on) else null,
-            ).joinToString(", ").takeIf { it.isNotEmpty() && !queueOpen }
-            Box(
-                Modifier
+            QueueGlyphWithBadges(
+                queueOpen = queueOpen,
+                repeatMode = repeatMode,
+                shuffleEnabled = shuffleEnabled,
+                autoplayEnabled = autoplayEnabled,
+                queueRepeatBadgePresence = queueRepeatBadgePresence,
+                queueAutoplayBadgePresence = queueAutoplayBadgePresence,
+                onToggleQueue = onToggleQueue,
+                modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) }
-                    .then(if (badgeIcon != null) Modifier.queueRepeatDisc(queueRepeatBadgePresence) else Modifier)
-                    .then(if (autoplayEnabled) Modifier.queueRepeatDisc(queueAutoplayBadgePresence, bottom = true) else Modifier)
-                    .then(
-                        when {
-                            blendInParent && queueOpen && !BOTTOM_ROW_BRIGHT -> Modifier.additiveChrome(true)
-                            blendInParent -> Modifier.brightRowChrome(blendInParent)
-                            // Even in plain mode, the cut-out must erase only queue ink.
-                            anyBadge -> Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            else -> Modifier
-                        },
-                    ),
-            ) {
-                BottomGlyph(
-                    icon = BitChordIcons.Queue,
-                    contentDescription = stringResource(Res.string.up_next),
-                    onClick = onToggleQueue,
-                    highlighted = queueOpen,
-                    haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
-                    vibrant = true,
-                    statusDescription = status,
-                    blendInParent = blendInParent,
-                )
-                if (badgeIcon != null) {
-                    // Draw above the selected cut-out, not into it. This overlay
-                    // measures only after the unchanged button fixes the size.
-                    QueueRepeatBadge(badgeIcon, queueRepeatBadgePresence, blendInParent, Modifier.matchParentSize())
-                }
-                if (autoplayEnabled) {
-                    QueueRepeatBadge(
-                        BitChordIcons.Infinity,
-                        queueAutoplayBadgePresence,
-                        blendInParent,
-                        Modifier.matchParentSize(),
-                        bottom = true,
-                    )
-                }
-            }
+                    .offset { IntOffset(-(closeIn.toPx() * compactness.value).roundToInt(), 0) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QueueGlyphWithBadges(
+    queueOpen: Boolean,
+    repeatMode: Int,
+    shuffleEnabled: Boolean,
+    autoplayEnabled: Boolean,
+    queueRepeatBadgePresence: State<Float>,
+    queueAutoplayBadgePresence: State<Float>,
+    onToggleQueue: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val (badgeIcon, badgeStatus) = when {
+        repeatMode == RepeatModes.ONE -> BitChordIcons.QueueRepeatOne to Res.string.repeat_one
+        shuffleEnabled -> BitChordIcons.QueueShuffle to Res.string.shuffle_on
+        repeatMode == RepeatModes.ALL -> BitChordIcons.QueueRepeat to Res.string.repeat_all
+        else -> null to null
+    }
+    // AutoPlay takes the opposite corner, so it shows beside whichever
+    // of shuffle and repeat is up rather than competing for one spot.
+    val anyBadge = badgeIcon != null || autoplayEnabled
+    // Keep the glyphs' shared artwork blend, but lay the press disc
+    // behind that layer so its translucency isn't dodged with the ink.
+    val blendInParent = anyBadge && LocalPlayerChrome.current
+    val status = listOfNotNull(
+        badgeStatus?.let { stringResource(it) },
+        if (autoplayEnabled) stringResource(Res.string.autoplay_on) else null,
+    ).joinToString(", ").takeIf { it.isNotEmpty() && !queueOpen }
+    Box(
+        modifier
+            .then(if (badgeIcon != null) Modifier.queueRepeatDisc(queueRepeatBadgePresence) else Modifier)
+            .then(if (autoplayEnabled) Modifier.queueRepeatDisc(queueAutoplayBadgePresence, bottom = true) else Modifier)
+            .then(
+                when {
+                    blendInParent && queueOpen && !BOTTOM_ROW_BRIGHT -> Modifier.additiveChrome(true)
+                    blendInParent -> Modifier.brightRowChrome(blendInParent)
+                    // Even in plain mode, the cut-out must erase only queue ink.
+                    anyBadge -> Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    else -> Modifier
+                },
+            ),
+    ) {
+        BottomGlyph(
+            icon = BitChordIcons.Queue,
+            contentDescription = stringResource(Res.string.up_next),
+            onClick = onToggleQueue,
+            highlighted = queueOpen,
+            haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
+            vibrant = true,
+            statusDescription = status,
+            blendInParent = blendInParent,
+        )
+        if (badgeIcon != null) {
+            // Draw above the selected cut-out, not into it. This overlay
+            // measures only after the unchanged button fixes the size.
+            QueueRepeatBadge(badgeIcon, queueRepeatBadgePresence, blendInParent, Modifier.matchParentSize())
+        }
+        if (autoplayEnabled) {
+            QueueRepeatBadge(
+                BitChordIcons.Infinity,
+                queueAutoplayBadgePresence,
+                blendInParent,
+                Modifier.matchParentSize(),
+                bottom = true,
+            )
         }
     }
 }
@@ -1148,7 +1199,7 @@ private const val SCRUBBER_LABELS_DODGED = true
 /** The volume bar's two speakers, drawn as the bottom row's glyphs are. */
 @Composable
 @ReadOnlyComposable
-private fun brightRowInk(): Color = when {
+internal fun brightRowInk(): Color = when {
     !BOTTOM_ROW_BRIGHT -> VibrantChromeInk
     LocalChromeSoftened.current -> SoftenedChromeInk
     else -> BrightChromeInk
@@ -1157,7 +1208,7 @@ private fun brightRowInk(): Color = when {
 /** [BrightChromeInk] a touch down, about 2.75x, for [LocalChromeSoftened]. */
 private val SoftenedChromeInk = Color(0xFFA2A2A2)
 
-private fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
+internal fun Modifier.brightRowChrome(chrome: Boolean): Modifier = vibrantChrome(chrome)
 
 /**
  * The seek and volume bars dodged as the bottom row's glyphs are, rather than
@@ -1183,11 +1234,11 @@ private fun sliderChromeInk(): Color =
 private const val SLIDER_TRACK_ALPHA = 0.6f
 
 /** Played, unplayed and the Automix window, in the bars' ink. */
-private data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
+internal data class SliderInk(val active: Color, val inactive: Color, val marker: Color)
 
 /** Null where the bars are drawn as they always were. */
 @Composable
-private fun sliderInk(): SliderInk? =
+internal fun sliderInk(): SliderInk? =
     if (LocalPlayerChrome.current && SLIDERS_DODGED) {
         SliderInk(
             active = sliderChromeInk(),
@@ -1214,6 +1265,7 @@ internal fun CircleGlyph(
     modifier: Modifier = Modifier,
     showDisc: Boolean = true,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val discAlpha by animateFloatAsState(
@@ -1225,9 +1277,15 @@ internal fun CircleGlyph(
         modifier = modifier
             .size(34.dp)
             .clip(CircleShape)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                onLongClick = onLongClick?.let { hold ->
+                    {
+                        haptics.play(Haptic.Expand)
+                        hold()
+                    }
+                },
             ) {
                 haptics.play(haptic)
                 onClick()
@@ -1322,7 +1380,7 @@ internal fun Modifier.glassRim(shape: Shape): Modifier = border(
  * glyphs like fast-forward and the queue list.
  */
 @Composable
-private fun TransportGlyph(
+internal fun TransportGlyph(
     icon: DrawableResource,
     contentDescription: String,
     size: androidx.compose.ui.unit.Dp,
@@ -1335,14 +1393,34 @@ private fun TransportGlyph(
     skipMotion: PlayerSkipMotion? = null,
     skipPrevious: Boolean = false,
     playPauseMotion: ExpandedPlayPauseMotion? = null,
+    breathing: Boolean = false,
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // Faded rather than hidden: the row keeps its shape at the ends of a queue.
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
         label = "transportAlpha",
     )
+    val breathDepth by animateFloatAsState(
+        targetValue = if (breathing) 1f else 0f,
+        animationSpec = tween(durationMillis = 250),
+        label = "transportBreathDepth",
+    )
+    val breath = if ((breathing || breathDepth > 0f) && !reduceAnimation) {
+        androidx.compose.animation.core.rememberInfiniteTransition(label = "transportBreath").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "transportBreathCycle",
+        )
+    } else {
+        null
+    }
     Box(
         modifier = Modifier
             .size(touchSize)
@@ -1365,7 +1443,7 @@ private fun TransportGlyph(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                enabled = enabled,
+                enabled = enabled && !breathing,
             ) {
                 haptics.play(haptic)
                 skipMotion?.onTap()
@@ -1392,7 +1470,15 @@ private fun TransportGlyph(
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = alpha),
-                modifier = Modifier.size(size),
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        val cycle = breath?.value
+                        val breathScale = if (cycle == null) 1f else 1f - 0.1f * breathDepth * cycle
+                        scaleX = breathScale
+                        scaleY = breathScale
+                        this.alpha = 1f - 0.5f * breathDepth * (cycle ?: 1f)
+                    },
             )
         } else {
             Icon(
@@ -1408,7 +1494,7 @@ private fun TransportGlyph(
 }
 
 /** The skip glyphs' width, and their touch box, beside the larger play button. */
-private val PLAYER_SKIP_ICON_SIZE = 53.dp
+internal val PLAYER_SKIP_ICON_SIZE = 53.dp
 private val PLAYER_SKIP_TOUCH_SIZE = 53.dp
 
 /** Draw-only diameter shared by expanded playback controls; hit targets stay unchanged. */
@@ -1418,7 +1504,7 @@ private val PLAYER_PRESS_CIRCLE_DIAMETER = 60.dp
  * The skip glyphs are drawn a little flatter than they are wide, so the pair
  * reads lower and longer next to the play button without losing any width.
  */
-private const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
+internal const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
 
 private val BOTTOM_ACTION_SIZE = 44.dp
 
@@ -1430,9 +1516,11 @@ private val BOTTOM_ICON_SIZE = 26.dp
  * three quarters of it, its corners about a fifth, and it is the tint at a
  * little over half strength so the artwork still colours it.
  */
-private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
-private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
-private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
+/** How far an unlit bottom or queue glyph is dimmed, so a lit one reads by contrast alone. */
+private const val BOTTOM_OFF_ALPHA = 0.45f
+
+/** Space between the bare glyphs of the player's bottom row. */
+private val BOTTOM_ROW_GAP = 26.dp
 
 /**
  * One half of the output capsule — wider than it is tall, so the capsule reads
@@ -1542,10 +1630,10 @@ private fun OutputPartyPill(
     val badge = rememberPartyBadge()
     val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val output = rememberOutputGlyph()
-    // Party half hidden only outside a party: once in one, this is the way to
-    // who's in it. Without it the output glyph stands alone, drawn like the
-    // lyrics and queue glyphs either side rather than as half a capsule.
-    if (!shown && !badge.inParty) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(BOTTOM_ROW_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         BottomGlyph(
             icon = output.icon,
             iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
@@ -1553,38 +1641,33 @@ private fun OutputPartyPill(
             onClick = onOutput,
             vibrant = true,
         )
-        return
-    }
-    Pill {
-        PillSegment(
-            icon = output.icon,
-            iconSize = output.size,
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
-            vibrant = true,
-        )
-        PillDivider()
-        PillSegment(
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
+        if (shown || badge.inParty) {
+            Box(contentAlignment = Alignment.Center) {
+                BottomGlyph(
+                    icon = Icons.Rounded.Person,
+                    iconSize = PILL_PARTY_SIZE * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                    contentDescription = if (badge.inParty) {
+                        stringResource(Res.string.listen_together_open_count, badge.members)
+                    } else {
+                        stringResource(Res.string.listen_together_open)
+                    },
+                    onClick = if (badge.inParty) onOpenMembers else onParty,
+                    highlighted = badge.inParty,
+                    vibrant = true,
+                )
+                if (badge.inParty) {
+                    Text(
+                        text = badge.members.toString(),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 4.dp, end = 2.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1600,10 +1683,16 @@ private fun OutputPartyPill(
 private fun rememberOutputGlyph(): OutputGlyph {
     val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
     val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
+    val pcs by PlayerPlatform.host.connectOutputs.collectAsStateWithLifecycle()
+    val pc = pcs.firstOrNull { it.active }
     val active = rememberAudioOutputs().firstOrNull { it.isActive }
     return when {
         cast.connectedName != null -> OutputGlyph(Icons.Rounded.CastConnected, PILL_OUTPUT_WIDE_SIZE)
         watch.active -> OutputGlyph(Icons.Rounded.Watch, PILL_OUTPUT_TALL_SIZE)
+        pc != null -> OutputGlyph(
+            if (pc.form == "desktop") Icons.Rounded.Computer else Icons.Rounded.Laptop,
+            PILL_OUTPUT_WIDE_SIZE,
+        )
         else -> when (active?.kind) {
             // No active row is the phone too — the caption under the pill
             // says "This phone" in the same case. AirPlay rather than a phone:
@@ -1753,6 +1842,8 @@ internal fun OutputCaption(
 ) {
     val badge = rememberPartyBadge()
     val outputName = rememberAudioOutputName(accountName)
+    val pcs by PlayerPlatform.host.connectOutputs.collectAsStateWithLifecycle()
+    val pc = pcs.firstOrNull { it.active }
     val outputFormat by PlayerPlatform.host.outputFormat.collectAsStateWithLifecycle()
     // The shine means one thing: the DAC has this track to itself, bit-perfect
     // or at the most the DAC can take. Anything weaker — a hi-res stream on a
@@ -1767,7 +1858,7 @@ internal fun OutputCaption(
         .fillMaxWidth(0.65f)
         .additiveChrome(LocalPlayerChrome.current)
         .clickable { if (badge.inParty) onOpenMembers() else onOpenOutput() }
-    if (!badge.inParty && (outputFormat.bitPerfect || outputFormat.dacLimited)) {
+    if (!badge.inParty && pc == null && (outputFormat.bitPerfect || outputFormat.dacLimited)) {
         ShimmerText(
             text = outputName,
             style = MaterialTheme.typography.labelSmall.copy(
@@ -1845,7 +1936,7 @@ private fun rememberPartyBadge(): PartyBadge {
 }
 
 @Composable
-private fun BottomGlyph(
+internal fun BottomGlyph(
     icon: ImageVector?,
     contentDescription: String,
     onClick: () -> Unit,
@@ -1875,41 +1966,9 @@ private fun BottomGlyph(
     // The lit tile dodged like the glyphs around it, so lyrics or the queue
     // being up reads in the cover's colour rather than as a white patch.
     val tileDodged = tileChrome && vibrant && BOTTOM_ROW_BRIGHT
-    val tileColor = if (tileDodged) brightRowInk() else chromeWhite(BOTTOM_ACTIVE_TILE_ALPHA)
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
-            // Lit: a rounded tile with the glyph cut out of it, the
-            // artwork showing through. The glyph is drawn first and the tile over
-            // it with SrcOut, which keeps the tile only where the glyph is not.
-            // Offscreen only while lit, so an unlit glyph costs no extra layer.
-            // A local blend isolates the tile; a shared blend needs a separate
-            // cut-out layer so SrcOut never sees the repeat badge.
-            .then(
-                if (highlighted) {
-                    (
-                        when {
-                            !blendInParent && tileDodged -> Modifier.vibrantChrome(true)
-                            !blendInParent && tileChrome -> Modifier.additiveChrome(true)
-                            else -> Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        }
-                    )
-                        .drawWithContent {
-                            drawContent()
-                            val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
-                            val corner = BOTTOM_ACTIVE_TILE_CORNER.toPx()
-                            drawRoundRect(
-                                color = tileColor,
-                                topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f),
-                                size = Size(side, side),
-                                cornerRadius = CornerRadius(corner, corner),
-                                blendMode = BlendMode.SrcOut,
-                            )
-                        }
-                } else {
-                    Modifier
-                },
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1927,13 +1986,13 @@ private fun BottomGlyph(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
-        // layer above, which is blended as a whole.
+        // Lit by the glyph itself, no tile behind it: full white and crisp when
+        // on, dim and blended into the artwork when off.
         val chrome = LocalPlayerChrome.current && !highlighted
         val tint = when {
-            vibrant && chrome -> brightRowInk()
             highlighted -> Color.White
-            else -> chromeWhite(0.75f)
+            vibrant && chrome -> brightRowInk().copy(alpha = brightRowInk().alpha * BOTTOM_OFF_ALPHA)
+            else -> chromeWhite(BOTTOM_OFF_ALPHA)
         }
         val glyphChrome = when {
             blendInParent -> Modifier
@@ -1984,6 +2043,13 @@ private val MARQUEE_GAP = 48.dp
 
 /** How long a line sits back at its start before the next pass — the "5 seconds" rest. */
 private const val MARQUEE_REST_MS = 5_000L
+
+/**
+ * How many times a line goes round before it stays at its start. Crawling for as
+ * long as the player was up redrew all of it on every vsync, paused included;
+ * a new song, or the player opened again, sets it off afresh.
+ */
+private const val MARQUEE_PASSES = 2
 
 /** Artist's head start is ceded to the title when both are scrolling, so they don't start as one block. */
 internal const val MARQUEE_ARTIST_STAGGER_MS = 3_000L
@@ -2057,7 +2123,7 @@ internal fun MarqueeText(
                 val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                 val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
                 delay(startDelayMillis)
-                while (true) {
+                repeat(MARQUEE_PASSES) {
                     offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
                     // Invisible: the trailing copy has arrived at the leading
                     // one's starting mark, so the line is already back where
@@ -2195,7 +2261,7 @@ internal fun ArtistCreditsMarquee(
                 val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
                 val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
                 delay(startDelayMillis)
-                while (true) {
+                repeat(MARQUEE_PASSES) {
                     offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
                     // Invisible, for the reason the single-line version's is: the
                     // trailing copy has arrived where the leading one started.
@@ -2312,47 +2378,304 @@ private fun LosslessOrStats(
     losslessRequested: Boolean,
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
+    onOpenInfo: (NerdStats.Snapshot, Rect) -> Unit = { _, _ -> },
 ) {
+    // A tap on the badge opens an iOS frosted menu popover (matching the ⋯ menu)
+    // with source, format, depth, rate, bitrate and channels.
+    val haptics = rememberHaptics()
+    var badgeBounds by remember { mutableStateOf(Rect.Zero) }
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { badgeBounds = it.boundsInWindow() }
+            .then(
+                if (nerdStats != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        haptics.play(Haptic.Tap)
+                        onOpenInfo(nerdStats, badgeBounds)
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        LosslessBadge(isLoading, stillRacing, losslessRequested, nerdStats)
+    }
+}
+
+private val QualityPopoverShape: Shape = RoundedCornerShape(30.dp)
+private val QualityPopoverWidth = 256.dp
+
+/**
+ * The quality/source badge info popover — built with the exact same frosted
+ * material, hairline rim, scrim, shadow plate, and critically-damped spring
+ * growth animation as the player's ⋯ menu ([IosMenuPopover]).
+ */
+@Composable
+internal fun QualityBadgePopover(
+    stats: NerdStats.Snapshot?,
+    anchor: Rect?,
+    hazeState: HazeState,
+    onDismiss: () -> Unit,
+) {
+    var last by remember { mutableStateOf<Pair<NerdStats.Snapshot, Rect?>?>(null) }
+    val requested = stats?.let { it to anchor }
+    if (requested != null && requested.first != last?.first) {
+        SideEffect { last = requested }
+    }
+    val shown = requested ?: last ?: return
+    val (shownStats, shownAnchor) = shown
+    val open = stats != null
+
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val plain by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
+
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(open) {
+        if (open) {
+            if (progress.value == 0f) {
+                withFrameNanos { }
+                withFrameNanos { }
+            }
+            progress.animateTo(
+                1f,
+                if (reduceMotion) {
+                    tween(durationMillis = 120, easing = LinearEasing)
+                } else {
+                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                },
+            )
+        } else {
+            progress.animateTo(
+                0f,
+                tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing),
+            )
+            last = null
+        }
+    }
+
+    PlayerBackHandler(enabled = open, onBack = onDismiss)
+
+    val scrim = Color.Black.copy(alpha = 0.30f)
+    val insets = WindowInsets.safeDrawing
+    var overlayOffset by remember { mutableStateOf(Offset.Zero) }
+
+    Layout(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { overlayOffset = it.positionInWindow() }
+            .containSheetGestures(),
+        content = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
+                    .background(scrim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = open,
+                        onClick = onDismiss,
+                    ),
+            )
+            Box(
+                Modifier.shadow(
+                    elevation = 24.dp,
+                    shape = QualityPopoverShape,
+                    ambientColor = Color.Black.copy(alpha = 0.30f),
+                    spotColor = Color.Black.copy(alpha = 0.30f),
+                ),
+            )
+            Box(
+                Modifier
+                    .pointerInput(Unit) {}
+                    .playerMenuSurface(
+                        shape = QualityPopoverShape,
+                        hazeState = hazeState,
+                        slabAlpha = if (plain) 0.80f else 0.60f,
+                    )
+                    .border(0.5.dp, Color.White.copy(alpha = 0.10f), QualityPopoverShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = open,
+                        onClick = onDismiss,
+                    ),
+                propagateMinConstraints = true,
+            ) {
+                Column(
+                    Modifier
+                        .then(
+                            if (!plain) {
+                                Modifier.additiveChrome(true)
+                            } else {
+                                Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            },
+                        )
+                        .padding(vertical = 8.dp),
+                ) {
+                    BadgeInfoRows(stats = shownStats, plain = plain)
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val margin = 14.dp.roundToPx()
+        val gap = 12.dp.roundToPx()
+        val top = insets.getTop(this) + 8.dp.roundToPx()
+        val bottom = height - insets.getBottom(this) - 12.dp.roundToPx()
+
+        val scrimPlaceable = measurables[0].measure(Constraints.fixed(width, height))
+        val panelWidth = QualityPopoverWidth.roundToPx().coerceAtMost((width - margin * 2).coerceAtLeast(0))
+        val panel = measurables[2].measure(
+            Constraints(minWidth = panelWidth, maxWidth = panelWidth, maxHeight = (bottom - top).coerceAtLeast(0)),
+        )
+        val shadowPlate = measurables[1].measure(Constraints.fixed(panel.width, panel.height))
+
+        val anchorBounds = shownAnchor?.takeUnless { it == Rect.Zero }?.translate(-overlayOffset)
+        val panelX = if (anchorBounds != null) {
+            (anchorBounds.center.x - panel.width / 2f).roundToInt()
+                .coerceIn(margin, (width - margin - panel.width).coerceAtLeast(margin))
+        } else {
+            ((width - panel.width) / 2).coerceAtLeast(margin)
+        }
+        val above = anchorBounds == null || (anchorBounds.top - gap - panel.height) >= top
+        val panelY = if (anchorBounds != null) {
+            val raw = if (above) anchorBounds.top.roundToInt() - panel.height - gap else anchorBounds.bottom.roundToInt() + gap
+            raw.coerceIn(top, (bottom - panel.height).coerceAtLeast(top))
+        } else {
+            ((height - panel.height) / 2).coerceIn(top, (bottom - panel.height).coerceAtLeast(top))
+        }
+        val pivotX = if (anchorBounds != null && panel.width > 0) {
+            ((anchorBounds.center.x - panelX) / panel.width.toFloat()).coerceIn(0.15f, 0.85f)
+        } else {
+            0.5f
+        }
+
+        val growth: GraphicsLayerScope.() -> Unit = {
+            val p = progress.value
+            alpha = (p * 2.5f).coerceIn(0f, 1f)
+            if (!reduceMotion) {
+                transformOrigin = TransformOrigin(pivotX, if (above) 1f else 0f)
+                val scale = lerp(0.3f, 1f, p)
+                scaleX = scale
+                scaleY = scale
+            }
+        }
+        layout(width, height) {
+            scrimPlaceable.place(0, 0)
+            shadowPlate.placeWithLayer(panelX, panelY, layerBlock = growth)
+            panel.placeWithLayer(panelX, panelY) {
+                growth()
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+        }
+    }
+}
+
+@Composable
+private fun BadgeInfoRows(stats: NerdStats.Snapshot, plain: Boolean) {
+    val name = stats.sourceName
+    val source = when {
+        name == NerdStats.LOCAL_SOURCE -> stringResource(Res.string.badge_info_your_copy)
+        name.isNullOrBlank() || name == "Unknown" -> null
+        name.startsWith("YouTube", ignoreCase = true) -> "YouTube"
+        else -> name
+    }?.let { if (stats.fromCache) "$it · ${stringResource(Res.string.from_cache)}" else it }
+    val rows = buildList {
+        source?.let { add(stringResource(Res.string.badge_info_source) to it) }
+        (codecLabel(stats.mimeType)?.let { codec -> stats.container?.let { "$codec ($it)" } ?: codec })
+            ?.let { add(stringResource(Res.string.badge_info_format) to it) }
+        stats.bitDepth?.takeIf { it > 1 }?.let { add(stringResource(Res.string.badge_info_bit_depth) to stringResource(Res.string.bit_depth, it)) }
+        stats.sampleRateHz?.let {
+            add(
+                stringResource(Res.string.badge_info_sample_rate) to
+                    (NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f).replace(".0 kHz", " kHz")),
+            )
+        }
+        (stats.bitrateKbps ?: stats.pcmDataRateKbps)?.let { add(stringResource(Res.string.badge_info_bitrate) to "$it kbps") }
+        stats.channels?.let {
+            add(
+                stringResource(Res.string.badge_info_channels) to when (it) {
+                    1 -> stringResource(Res.string.mono)
+                    2 -> stringResource(Res.string.stereo)
+                    else -> stringResource(Res.string.channel_count, it)
+                },
+            )
+        }
+    }
+    val labelColor = Color.White.copy(alpha = if (plain) 0.70f else 0.60f)
+    val valueColor = Color.White.copy(alpha = if (plain) 1f else 0.80f)
+    val separatorColor = Color.White.copy(alpha = 0.10f)
+    rows.forEachIndexed { index, (label, value) ->
+        if (index > 0) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .height(0.5.dp)
+                    .background(separatorColor),
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                color = labelColor,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LosslessBadge(
+    isLoading: Boolean,
+    stillRacing: Boolean,
+    losslessRequested: Boolean,
+    nerdStats: NerdStats.Snapshot?,
+    modifier: Modifier = Modifier,
+) {
+    val fromDevice = nerdStats?.sourceName == NerdStats.LOCAL_SOURCE
+    val deviceQuality = if (fromDevice) nerdStats?.qualityLine() else null
+    val lossySource = nerdStats?.sourceName
+        ?.takeUnless { it.isBlank() || it == NerdStats.LOCAL_SOURCE || it == "Unknown" }
+        ?.let { if (it.startsWith("YouTube", ignoreCase = true)) "YouTube" else it }
     when {
-        // Still resolving — either the player itself is buffering, or a
-        // module is still racing YouTube for this track in the background
-        // (see [NerdStats.racingLossless]) even though YouTube already won
-        // and is audible. Either way nothing measured yet to confirm with,
-        // so this is a statement of intent, not a result — no shimmer, so
-        // it never reads as "confirmed" before it is.
-        // [stillRacing] on its own, not gated on the lossless preference: a
-        // module outranks YouTube on the strength of the source order alone,
-        // so the lookup runs — and can come back lossless — with that switch
-        // off. Gating this on it left the badge blank through the wait and
-        // then jumped straight to "Hi-Res Lossless".
-        // The [isLoading] half is gated on `nerdStats == null` rather than
-        // `nerdStats?.isLossless != true`: `isLoading` is just
-        // `STATE_BUFFERING`, which a seek trips for a track whose quality
-        // question was already settled — swallowing back into cache still
-        // rebuffers. Gating on `!= true` read that rebuffer as "resolving"
-        // again and flashed "Upgrading Quality" over a track already known
-        // to be, say, Hi-Quality with no lossless copy anywhere. Once
-        // [nerdStats] exists there is something measured to show instead, so
-        // only a genuinely unmeasured track — or a real race via
-        // [stillRacing] — earns this label.
         (stillRacing && nerdStats?.isLossless != true) ||
             (isLoading && losslessRequested && nerdStats == null) -> LosslessLabel(
             text = stringResource(Res.string.upgrading_quality),
             iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Breathes for as long as the search runs: a wait, not a result,
-            // and the one badge state that is still going to change.
             pulsing = true,
             animated = false,
             modifier = modifier,
         )
-        nerdStats?.isLossless == true -> LosslessLabel(
-            // Same line Tidal, Qobuz and Apple Music draw it at — see
-            // [NerdStats.Snapshot.isHiRes].
-            text = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless),
+        deviceQuality != null -> LosslessLabel(
+            text = deviceQuality,
             iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Shimmer is reserved for the thing that was asked for and
-            // confirmed. It is what makes the badge read as an achievement
-            // rather than a label, which only one of these two is.
+            animated = nerdStats?.isLossless == true,
+            modifier = modifier,
+        )
+        nerdStats?.isLossless == true -> LosslessLabel(
+            text = if (nerdStats.bitDepth?.let { it > 16 || it == 1 } ?: nerdStats.isHiRes) "Hi-Res Lossless" else "Lossless",
+            iconPainter = painterResource(Res.drawable.ic_lossless),
             animated = true,
             modifier = modifier,
         )
@@ -2362,19 +2685,12 @@ private fun LosslessOrStats(
             iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
             modifier = modifier,
         )
-        // Lossy, but the good end of lossy — a module's 320kbps tier, which
-        // for a great many tracks is the best copy that exists anywhere the
-        // app can reach. See [NerdStats.Snapshot.isHiQuality].
-        nerdStats?.isHiQuality == true -> LosslessLabel(
-            text = stringResource(Res.string.high_quality),
+        lossySource != null -> LosslessLabel(
+            text = lossySource,
             animated = false,
-            iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
-            // A Material glyph's own size is 24dp; the badge's are drawn small.
-            iconSize = 13.dp,
+            iconPainter = painterResource(Res.drawable.ic_lossless),
             modifier = modifier,
         )
-        // Below that, no badge: "Medium Quality" and "Data Saver" are gone.
-        // The space under the bar is kept for what is worth announcing.
         else -> {}
     }
 }
@@ -2533,6 +2849,7 @@ private fun ShimmerText(
 @Composable
 private fun NerdStats.Snapshot.describe(): String? {
     val parts = buildList {
+        if (fromCache) add(stringResource(Res.string.from_cache))
         codecLabel(mimeType)?.let(::add)
         bitDepth?.let { add(stringResource(Res.string.bit_depth, it)) }
         sampleRateHz?.let { add(NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f)) }
@@ -2546,6 +2863,19 @@ private fun NerdStats.Snapshot.describe(): String? {
                 },
             )
         }
+    }
+    return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
+}
+
+@Composable
+private fun NerdStats.Snapshot.qualityLine(): String? {
+    val parts = if (isLossless) {
+        listOfNotNull(
+            bitDepth?.takeIf { it > 1 }?.let { stringResource(Res.string.bit_depth, it) } ?: container,
+            sampleRateHz?.let { NerdStats.megahertzLabel(it) ?: "%.1f kHz".format(Locale.ROOT, it / 1000f).replace(".0 kHz", " kHz") },
+        )
+    } else {
+        listOfNotNull(codecLabel(mimeType), bitrateKbps?.let { "$it kbps" })
     }
     return parts.joinToString(" · ").takeIf { it.isNotEmpty() }
 }
@@ -2570,4 +2900,158 @@ private fun TrackAnalysisState.localizedLabel(): String = when (this) {
     TrackAnalysisState.ANALYSING -> stringResource(Res.string.analysis_in_progress)
     TrackAnalysisState.WAITING -> stringResource(Res.string.waiting)
     TrackAnalysisState.FAILED -> stringResource(Res.string.failed)
+}
+
+/**
+ * Floating bottom row for portrait NowPlayingScreen:
+ * Shows the "Playing from [Origin]" thumbnail + title on the left,
+ * and the clean bare action glyphs (Lyrics, Audio Output, Party, Queue)
+ * on the right.
+ */
+@Composable
+internal fun PlayerBottomRow(
+    song: Song,
+    playedBy: String?,
+    lyricsOpen: Boolean,
+    queueOpen: Boolean,
+    repeatMode: Int,
+    shuffleEnabled: Boolean,
+    autoplayEnabled: Boolean,
+    queueRepeatBadgePresence: State<Float>,
+    queueAutoplayBadgePresence: State<Float>,
+    onToggleLyrics: () -> Unit,
+    onToggleQueue: () -> Unit,
+    onOpenOutput: () -> Unit,
+    onListenTogether: () -> Unit,
+    onOpenListenTogetherMembers: () -> Unit,
+    onOpenPlaybackOrigin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val badge = rememberPartyBadge()
+    val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
+    val output = rememberOutputGlyph()
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        onOpenPlaybackOrigin()
+                    },
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val artUrl = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+            AsyncImage(
+                model = artUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = 0.12f)),
+            )
+
+            Spacer(Modifier.width(10.dp))
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.playing_from, "").trim().trimEnd(':'),
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = 0.60f),
+                    ),
+                    maxLines = 1,
+                )
+                val originName = song.albumName?.takeIf { it.isNotBlank() }
+                    ?: song.playbackSource?.takeIf { it.isNotBlank() }
+                    ?: playbackOriginText(song, playedBy).takeIf { it.isNotBlank() }
+                    ?: song.title
+                Text(
+                    text = originName,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        Spacer(Modifier.width(10.dp))
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomGlyph(
+                icon = BitChordIcons.LyricsQuote,
+                contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
+                onClick = onToggleLyrics,
+                highlighted = lyricsOpen,
+                vibrant = true,
+            )
+            BottomGlyph(
+                icon = output.icon,
+                contentDescription = stringResource(Res.string.audio_output),
+                onClick = onOpenOutput,
+                highlighted = false,
+                iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                vibrant = true,
+            )
+            if (showPartyButton || badge.inParty) {
+                Box(contentAlignment = Alignment.Center) {
+                    BottomGlyph(
+                        icon = Icons.Rounded.Person,
+                        contentDescription = if (badge.inParty) {
+                            stringResource(Res.string.listen_together_open_count, badge.members)
+                        } else {
+                            stringResource(Res.string.listen_together_open)
+                        },
+                        onClick = if (badge.inParty) onOpenListenTogetherMembers else onListenTogether,
+                        highlighted = badge.inParty,
+                        iconSize = PILL_PARTY_SIZE * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
+                        vibrant = true,
+                    )
+                    if (badge.inParty) {
+                        Text(
+                            text = badge.members.toString(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 2.dp),
+                        )
+                    }
+                }
+            }
+            QueueGlyphWithBadges(
+                queueOpen = queueOpen,
+                repeatMode = repeatMode,
+                shuffleEnabled = shuffleEnabled,
+                autoplayEnabled = autoplayEnabled,
+                queueRepeatBadgePresence = queueRepeatBadgePresence,
+                queueAutoplayBadgePresence = queueAutoplayBadgePresence,
+                onToggleQueue = onToggleQueue,
+            )
+        }
+    }
 }

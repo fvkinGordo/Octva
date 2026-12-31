@@ -80,6 +80,8 @@ import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceHealth
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
+import com.music.bitchord.data.sources.paid.PaidAccountMeta
+import com.music.bitchord.data.sources.paid.PaidAccountStore
 import com.music.bitchord.ui.components.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
@@ -127,10 +129,15 @@ fun SourcesScreen(
     onEditSmb: () -> Unit,
     /** Opens the full-window warning before JioSaavn is opted into. */
     onConfirmJioSaavn: () -> Unit,
+    /** Opens the hoisted sign-in alert for a paid streaming service (Tidal, Qobuz, Deezer). */
+    onOpenPaidLogin: (SourceKind) -> Unit,
+    /** Opens the hoisted account management alert for a connected paid streaming service. */
+    onManagePaidAccount: (SourceKind) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
+    val paidAccounts by PaidAccountStore.accounts.collectAsStateWithLifecycle()
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
@@ -152,14 +159,14 @@ fun SourcesScreen(
     // was any good, and the only place a manifest that fails validation gets to
     // say why. Except an addon waiting on a lossless output: it is not to be
     // contacted at all until one is connected, and connecting one re-runs this.
-    val probeKey = configs.filter { it.kind.needsServer }
+    val probeKey = configs.filter { it.kind.needsServer || it.kind.isPaidService }
         .joinToString {
-            "${it.id}@${it.baseUrl}@${it.checkValidLossless}@" +
+            "${it.id}@${it.baseUrl}@${it.checkValidLossless}@${paidAccounts.containsKey(it.kind)}@" +
                 "${it.proxy.mode}@${it.proxy.protocol}@${it.proxy.host}@${it.proxy.port}@" +
                 "${it.proxy.username}@${it.proxy.password.isNotEmpty()}"
         } + "@${losslessOutput.capable}"
     LaunchedEffect(probeKey) {
-        configs.filter { it.kind.needsServer && it.isComplete && !it.awaitsLosslessOutput }.forEach { config ->
+        configs.filter { (it.kind.needsServer || it.kind.isPaidService) && it.isComplete && !it.awaitsLosslessOutput }.forEach { config ->
             val source = SourceRegistry.instance(config.id) ?: return@forEach
             health[config.id] = withContext(Dispatchers.IO) {
                 runCatching { source.health() }
@@ -254,9 +261,13 @@ fun SourcesScreen(
                         onMetered = metered == true,
                         ceiling = ceiling,
                         // Anything the user configured is theirs to edit or
-                        // delete. JioSaavn and YouTube have no address to
-                        // change, so a tap on them would open an empty editor.
-                        onClick = if (config.kind.needsServer) ({ onEditSource(config) }) else null,
+                        // delete. Paid accounts open their account sheet;
+                        // JioSaavn and YouTube have no address to change.
+                        onClick = when {
+                            config.kind.needsServer -> ({ onEditSource(config) })
+                            config.kind.isPaidService -> ({ onManagePaidAccount(config.kind) })
+                            else -> null
+                        },
                         onChooseQuality = { onChooseSourceQuality(config) },
                         onEditProxy = { onEditSourceProxy(config) },
                         // YouTube gets no switch at all — see
@@ -313,6 +324,27 @@ fun SourcesScreen(
             AddSourceRow(
                 onClick = { onEditSource(SourceConfig(kind = SourceKind.ADDON)) },
             )
+        }
+
+        // Native paid streaming accounts (Tidal, Qobuz, Deezer). Connecting one
+        // automatically registers it at the top of Source Order above.
+        SettingsGroup(
+            header = stringResource(R.string.paid_accounts_header),
+            footer = stringResource(R.string.paid_accounts_footer),
+        ) {
+            val services = listOf(SourceKind.TIDAL, SourceKind.QOBUZ, SourceKind.DEEZER)
+            services.forEachIndexed { idx, serviceKind ->
+                if (idx > 0) RowDivider()
+                val meta = paidAccounts[serviceKind]
+                val signedIn = meta != null
+                PaidAccountRow(
+                    kind = serviceKind,
+                    meta = meta,
+                    onClick = {
+                        if (signedIn) onManagePaidAccount(serviceKind) else onOpenPaidLogin(serviceKind)
+                    },
+                )
+            }
         }
 
         // A personal library rather than a catalogue in the order above: it
@@ -873,6 +905,9 @@ private fun SourceRow(
         Icon(
             imageVector = when (config.kind) {
                 SourceKind.ADDON -> SfIcons.Extension
+                SourceKind.TIDAL -> SfIcons.GraphicEq
+                SourceKind.QOBUZ -> SfIcons.GraphicEq
+                SourceKind.DEEZER -> SfIcons.GraphicEq
                 SourceKind.CUSTOM_MODULE -> SfIcons.Extension
                 SourceKind.MODULE -> SfIcons.Extension
                 SourceKind.JIOSAAVN -> SfIcons.GraphicEq // or some other icon
@@ -902,7 +937,7 @@ private fun SourceRow(
             // the label's length, so it adds the same height to every addon;
             // the full label is in the list it opens.
             val quality = config.activeQuality
-            if (config.kind == SourceKind.ADDON && config.isComplete && quality != null) {
+            if (config.kind.isPremiumOrAddon && config.isComplete && quality != null) {
                 Row(
                     modifier = Modifier
                         .clickable(
@@ -986,7 +1021,7 @@ private fun SourceRow(
             // rather than found out from where a downloaded file came from.
             // Read off the stored manifest, so it holds while the server is
             // down too.
-            if (config.kind == SourceKind.ADDON && config.isComplete) {
+            if (config.kind.isPremiumOrAddon && config.isComplete) {
                 Row(
                     modifier = Modifier.padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1108,8 +1143,63 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     ).joinToString(" · ")
     health is SourceHealth.Rejected -> health.reason
     health is SourceHealth.Unreachable -> stringResource(R.string.source_unreachable, health.reason)
-    kind.needsServer -> stringResource(R.string.checking)
+    kind.needsServer || kind.isPaidService -> stringResource(R.string.checking)
     else -> kind.labels.take(3).joinToString(" · ")
+}
+
+@Composable
+private fun PaidAccountRow(
+    kind: SourceKind,
+    meta: PaidAccountMeta?,
+    onClick: () -> Unit,
+) {
+    val subtitle = if (meta != null) {
+        listOfNotNull(meta.displayName, meta.plan, meta.qualitySummary)
+            .distinct()
+            .joinToString(" · ")
+            .ifBlank { stringResource(R.string.connected) }
+    } else {
+        stringResource(R.string.paid_not_connected)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = SfIcons.GraphicEq,
+            contentDescription = null,
+            tint = if (meta != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(ICON_SIZE),
+        )
+        Spacer(Modifier.width(ICON_GAP))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = kind.label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (meta != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = SfIcons.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
+    }
 }
 
 /**
@@ -1204,8 +1294,20 @@ internal fun SourceEditorAlert(
             // that was true before and is why Test was never mandatory — while
             // a URL nothing can be made of is not.
             if (thenSave) {
-                if (isNew) SourceRegistry.add(found) else SourceRegistry.update(found)
-                onSaved()
+                // Storing a source rebuilds its client and reconfigures the
+                // proxy, and a throw from either must not take the app down
+                // from a settings dialog: it is reported in place, like a
+                // failed test, and nothing is half-saved.
+                val stored = runCatching {
+                    if (isNew) SourceRegistry.add(found) else SourceRegistry.update(found)
+                }
+                if (stored.isSuccess) {
+                    onSaved()
+                } else {
+                    statusIsGood = false
+                    status = stored.exceptionOrNull()?.message ?: unreadable
+                    busy = false
+                }
             }
         }
     }

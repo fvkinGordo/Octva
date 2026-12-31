@@ -134,6 +134,9 @@ class PlayerSheetMotion(
     /** How far below fully open the player is: what [PlayerDock] is told. */
     fun position(): Float = if (holding) held else sheetOffset()
 
+    /** 0 when closed, 1 when fully open — drives the mini player's lift on open and close. */
+    override fun openFraction(): Float = dock.openFraction()
+
     /**
      * What the sheet's content adds to the sheet's own offset to stand at
      * [held]. In whole pixels on both sides, so the two land exactly where

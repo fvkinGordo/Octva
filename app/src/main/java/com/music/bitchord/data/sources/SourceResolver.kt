@@ -164,7 +164,7 @@ object SourceResolver {
     ): SourceStream? {
         val source = SourceRegistry.activeForDownload().firstOrNull { it.configId == configId } ?: return null
         return attempt(source) {
-            if (source is AddonSource) {
+            if (source is CatalogSearchableSource) {
                 source.stream(trackId, request, stereoOnly = mixOf(sourceQuality) == MIX_STEREO)
             } else {
                 source.stream(trackId, request)
@@ -215,7 +215,7 @@ object SourceResolver {
         // what makes "my own FLAC of this, if I have one, else stream it"
         // expressible.
         // A row picked by hand is not up for substitution — see [MIX_PARAM].
-        val picked = pickedMix != null && pinned is AddonSource
+        val picked = pickedMix != null && pinned is CatalogSearchableSource
         if (!picked && request is StreamRequest.Lossless && pinned?.kind?.canServeLossless != true) {
             for (source in rankedAbove(configId, active)) {
                 if (!source.kind.canServeLossless) continue
@@ -236,7 +236,7 @@ object SourceResolver {
         if (pinned != null) {
             attempt(pinned) {
                 if (picked) {
-                    (pinned as AddonSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
+                    (pinned as CatalogSearchableSource).stream(trackId, request, stereoOnly = pickedMix == MIX_STEREO)
                 } else {
                     pinned.stream(trackId, request)
                 }
@@ -322,7 +322,7 @@ object SourceResolver {
      */
     suspend fun addonAudioFor(target: TrackMatcher.Target): Song? {
         if (target.title.isBlank()) return null
-        val addons = SourceRegistry.activeForPlayback().filter { it.kind == SourceKind.ADDON }
+        val addons = SourceRegistry.activeForPlayback().filter { it.kind.isPremiumOrAddon }
         if (addons.isEmpty()) return null
         return audioTrackAcross(addons, target)
     }
@@ -404,7 +404,7 @@ object SourceResolver {
     fun directAddons(): List<MusicSource> {
         val active = SourceRegistry.activeForPlayback()
         val youtube = active.firstOrNull { it.kind == SourceKind.YOUTUBE } ?: return emptyList()
-        return rankedAbove(youtube.configId, active).filter { it.kind == SourceKind.ADDON }
+        return rankedAbove(youtube.configId, active).filter { it.kind.isPremiumOrAddon }
     }
 
     /**

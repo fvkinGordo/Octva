@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -152,28 +154,27 @@ private val TRACK_SWIPE_THRESHOLD = 72.dp
  */
 private const val PULL_BIAS = 1.5f
 
-/**
- * The finger distance over which the bar's own rise slows to about half its
- * starting rate. It is the player that follows the finger; the bar gives a
- * little and then less, so the pull visibly takes hold of something before
- * the player has come up over it.
- */
-private val PULL_LIFT_EASE = 72.dp
-
-/** The bar's rise per pixel of finger as a pull starts. */
-private const val PULL_LIFT_RATE = 0.5f
+/** Fraction of full-screen travel at which the rising player sheet covers the mini player. */
+private const val MINI_PLAYER_COVER_FRACTION = 0.22f
 
 /**
- * How far the bar rises for [pulled] pixels of finger: [PULL_LIFT_RATE] of the
- * finger to begin with, slowing the further it goes — a rubber band with no
- * end to it, so the bar keeps creeping up for as long as the finger does
- * rather than meeting a ceiling. Its rate is RATE / sqrt(1 + pulled / ease).
+ * Maximum gentle lift the mini player performs while accompanying the rising
+ * full player sheet before the sheet covers it from below.
  */
-private fun pullLift(pulled: Float, ease: Float): Float =
-    if (pulled <= 0f || ease <= 0f) {
+private val PULL_LIFT_MAX = 26.dp
+
+/** Distance over which the lift eases toward [PULL_LIFT_MAX]. */
+private val PULL_LIFT_EASE = 64.dp
+
+/**
+ * Bounded rubber-band lift for the mini player: starts smoothly with the
+ * finger and asymptotically approaches [maxLift], never flying across the screen.
+ */
+private fun pullLift(pulled: Float, ease: Float, maxLift: Float): Float =
+    if (pulled <= 0f || ease <= 0f || maxLift <= 0f) {
         0f
     } else {
-        PULL_LIFT_RATE * 2f * ease * (sqrt(1f + pulled / ease) - 1f)
+        maxLift * (pulled / (pulled + ease))
     }
 
 /**
@@ -190,6 +191,9 @@ interface MiniPlayerPull {
 
     /** The finger lifted, moving this fast in pixels a second. */
     fun release(velocity: Float)
+
+    /** 0 when closed, 1 when fully open — read in graphicsLayer (draw phase only). */
+    fun openFraction(): Float = 0f
 }
 
 /**
@@ -230,7 +234,9 @@ internal fun Modifier.miniPlayerGestures(
     val scope = rememberCoroutineScope()
     // Read at draw only, in the layer below: a pull moves the bar without
     // recomposing it.
-    val lift = remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val liftMaxPx = with(density) { PULL_LIFT_MAX.toPx() }
+    val dragLift = remember { mutableFloatStateOf(0f) }
     val settle = remember { arrayOfNulls<Job>(1) }
     return pointerInput(Unit) {
         val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
@@ -294,14 +300,17 @@ internal fun Modifier.miniPlayerGestures(
                 tracker.addPointerInputChange(change)
                 pulled -= delta
                 target.drag(delta)
-                lift.floatValue = pullLift(pulled, liftEase)
+                if (target.openFraction() < MINI_PLAYER_COVER_FRACTION) {
+                    dragLift.floatValue = pullLift(pulled, liftEase, liftMaxPx)
+                }
             }
             target.release(
                 if (finished) tracker.calculateVelocity().y.coerceIn(-maxVelocity, maxVelocity) else 0f,
             )
-            // Let go, the bar springs home: under the player on its way up, or
-            // in full view if the pull fell short and the player went back.
-            val from = lift.floatValue
+            // Let go: if the sheet is opening/open, sheetLift holds the bar at
+            // its raised position until the sheet comes back down below it; if
+            // the pull fell short, dragLift springs smoothly back to 0.
+            val from = dragLift.floatValue
             settle[0] = scope.launch {
                 animate(
                     initialValue = from,
@@ -310,10 +319,14 @@ internal fun Modifier.miniPlayerGestures(
                         dampingRatio = 0.65f,
                         stiffness = Spring.StiffnessMediumLow,
                     ),
-                ) { value, _ -> lift.floatValue = value }
+                ) { value, _ -> dragLift.floatValue = value }
             }
         }
-    }.graphicsLayer { translationY = -lift.floatValue }
+    }.graphicsLayer {
+        val sheetFraction = currentPull?.openFraction() ?: 0f
+        val sheetLift = (sheetFraction / MINI_PLAYER_COVER_FRACTION).coerceIn(0f, 1f) * liftMaxPx
+        translationY = -maxOf(dragLift.floatValue, sheetLift)
+    }
 }
 
 /**
@@ -474,34 +487,54 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
-                    )
-                }
+            val breathDepth by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (isLoading) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(durationMillis = 250),
+                label = "miniBreathDepth",
+            )
+            val breath = if ((isLoading || breathDepth > 0f) && animationsActive) {
+                androidx.compose.animation.core.rememberInfiniteTransition(label = "miniBreath").animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        animation = androidx.compose.animation.core.tween(
+                            durationMillis = 650,
+                            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                        ),
+                        repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                    ),
+                    label = "miniBreathCycle",
+                )
             } else {
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(GLYPH_SLOT),
-                ) {
-                    PlayerPlayPauseGlyph(
-                        motion = playPauseMotion,
-                        play = Icons.Rounded.PlayArrow,
-                        pause = Icons.Rounded.Pause,
-                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
-                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(GLYPH_SIZE),
-                    )
-                }
+                null
+            }
+            IconButton(
+                onClick = {
+                    haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                    playPauseMotion.onTap()
+                    onPlayPause()
+                },
+                enabled = !isLoading,
+                modifier = Modifier.size(GLYPH_SLOT),
+            ) {
+                PlayerPlayPauseGlyph(
+                    motion = playPauseMotion,
+                    play = Icons.Rounded.PlayArrow,
+                    pause = Icons.Rounded.Pause,
+                    playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                    pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                    contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier
+                        .size(GLYPH_SIZE)
+                        .graphicsLayer {
+                            val cycle = breath?.value
+                            val breathScale = if (cycle == null) 1f else 1f - 0.1f * breathDepth * cycle
+                            scaleX = breathScale
+                            scaleY = breathScale
+                            alpha = 1f - 0.5f * breathDepth * (cycle ?: 1f)
+                        },
+                )
             }
             Spacer(Modifier.width(TRANSPORT_GAP))
             // Faded and inert rather than removed while the host holds the

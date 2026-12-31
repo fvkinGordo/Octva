@@ -599,6 +599,12 @@ private fun Result<Unit>.toStatus(context: android.content.Context): ProxyStatus
     )
 
 private fun testTarget(config: SourceConfig): String {
+    when (config.kind) {
+        SourceKind.TIDAL -> return "https://api.tidal.com"
+        SourceKind.QOBUZ -> return "https://www.qobuz.com"
+        SourceKind.DEEZER -> return "https://api.deezer.com"
+        else -> Unit
+    }
     if (config.baseUrl.isBlank()) return ProxyTester.DEFAULT_TEST_URL
     return if (config.kind == SourceKind.ADDON) {
         AddonClient.manifestUrl(AddonClient.normalizeBase(config.baseUrl))

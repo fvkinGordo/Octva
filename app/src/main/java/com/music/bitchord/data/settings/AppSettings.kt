@@ -19,6 +19,7 @@ import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.proxy.ProxyConfig
 import com.music.bitchord.data.proxy.ProxyProtocol
 import com.music.bitchord.data.proxy.ProxyRouter
+import com.music.bitchord.data.lyrics.LyricsOffsets
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.AutoMixVisualFeed
@@ -322,7 +323,7 @@ object AppSettings {
      * still being analysed. Off by default: analysis costs a background
      * decode per track.
      *
-     * See [com.music.bitchord.playback.smart.TransitionPlanner].
+     * See [com.music.bitchord.playback.smart.MixPlanner].
      */
     val smartFadeEnabled = MutableStateFlow(false)
 
@@ -338,7 +339,22 @@ object AppSettings {
 
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
+
+    /**
+     * Automix blends two songs in a row from the same album too. Off by
+     * default: an album runs gapless, the way it was mastered.
+     */
+    val automixSameAlbum = MutableStateFlow(false)
     val skipSilence = MutableStateFlow(false)
+
+    /**
+     * Copies the playing track into temporary storage while it streams, then
+     * plays the rest of it from there.
+     *
+     * Off by default: it spends storage and bandwidth beyond what streaming
+     * needs, so it is a choice rather than a change of behaviour.
+     */
+    val smartTrackBuffering = MutableStateFlow(SmartBufferingPreference.DEFAULT)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
     val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
@@ -515,15 +531,40 @@ object AppSettings {
 
     /**
      * The "Best Part" button on the player's artwork, which skips to the part of
-     * the song listeners replay most. On unless turned off.
+     * the song listeners replay most. Optional and off by default.
      */
-    val showBestPart = MutableStateFlow(true)
+    val showBestPart = MutableStateFlow(false)
 
     /** Show the output / Listen Together pill under the player's transport. */
     val showListenTogetherButton = MutableStateFlow(false)
 
     /** Keep the screen awake while the Now Playing sheet is open. */
     val keepScreenOn = MutableStateFlow(false)
+
+    /**
+     * Stand the full-screen lock screen player over the keyguard when the
+     * screen goes off while music plays. Off until asked for: it needs the
+     * "display over other apps" access to start from the background.
+     */
+    val lockScreenPlayer = MutableStateFlow(false)
+
+    /** Bring the lock screen player up for a paused track too, not only one that is playing. */
+    val lockScreenWhenPaused = MutableStateFlow(false)
+
+    /** The lock screen player's clock: one compact line, or the large stacked clock. */
+    val lockScreenLargeClock = MutableStateFlow(true)
+
+    /** Play a track's Canvas or motion cover on the lock screen when it has one. */
+    val lockScreenAnimatedArtwork = MutableStateFlow(true)
+
+    /** Crop a still cover to a tall 3:4 on the lock screen rather than showing it square. */
+    val lockScreenTallArtwork = MutableStateFlow(true)
+
+    /** The flashlight and camera buttons under the lock screen player's card. */
+    val lockScreenQuickActions = MutableStateFlow(true)
+
+    /** Keep the screen on for as long as the lock screen player shows. */
+    val lockScreenKeepAwake = MutableStateFlow(false)
 
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
@@ -624,6 +665,11 @@ object AppSettings {
     /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
     val liquidGlass = MutableStateFlow(false)
 
+    /** How labels appear on the floating bottom navigation bar. */
+    enum class NavBarLabelMode { ALWAYS, SELECTED_ONLY, ICONS_ONLY }
+
+    val navBarLabelMode = MutableStateFlow(NavBarLabelMode.ALWAYS)
+
     /**
      * Frosts the glass instead of refracting it, for phones the lens shader is too
      * much for: the bar's rim, shadow, tint and motion all stay. A Liquid Glass
@@ -642,8 +688,14 @@ object AppSettings {
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
 
-    /** Positive values delay synced lyrics; negative values bring them forward. */
+    /** Positive values delay synced lyrics; negative values bring them forward, per song. */
     val lyricsOffsetMs = MutableStateFlow(0)
+
+    @Volatile
+    private var lyricsOffsetsBySong: Map<String, Int> = emptyMap()
+
+    @Volatile
+    private var activeLyricsOffsetSongId: String? = null
 
     /**
      * Which language the lyrics translate button translates *into*.
@@ -879,8 +931,11 @@ object AppSettings {
      */
     val pinnedPlaylists = MutableStateFlow<List<String>>(emptyList())
 
-    /** How many playlists [pinnedPlaylists] can hold at once. */
-    const val MAX_PINNED_PLAYLISTS = 5
+    /** Rich albums and playlists pinned to the Library's top mosaic, in pin order. */
+    val pinnedItems = MutableStateFlow<List<com.music.bitchord.data.model.PinnedLibraryItem>>(emptyList())
+
+    /** How many albums/playlists can be pinned at once (3x2 Apple Music mosaic). */
+    const val MAX_PINNED_PLAYLISTS = 6
 
     // ── Scrobbling ──────────────────────────────────────────────────────
 
@@ -1033,8 +1088,8 @@ object AppSettings {
 
     /**
      * Automix's detailed line for stats for nerds: each song's analysis while
-     * it waits, then the planned mix (a loop mix's loops and tempo ramp, a
-     * blend's length and stretch, or why the pair isn't beatmatched). Published
+     * it waits, then the planned mix (its style, its length and stretch, and
+     * why the planner chose it). Published
      * by the crossfade controller; null while Automix is off.
      */
     val automixDetail = MutableStateFlow<String?>(null)
@@ -1222,12 +1277,14 @@ object AppSettings {
             miniPlayerTransition = prefs.getBoolean(KEY_AUTOMIX_MINI_ART_TRANSITION, false),
         )
         sleepTimerFadeOut.value = prefs.getBoolean(KEY_SLEEP_TIMER_FADE_OUT, true)
+        automixSameAlbum.value = prefs.getBoolean(KEY_AUTOMIX_SAME_ALBUM, false)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
             )
         }.getOrDefault(AutomixPerformanceMode.BALANCED)
-        skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        skipSilence.value = false
+        smartTrackBuffering.value = SmartBufferingPreference.read(prefs)
         outputPcmMode.value = runCatching {
             OutputPcmMode.valueOf(
                 prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
@@ -1274,9 +1331,16 @@ object AppSettings {
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
-        showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
+        showBestPart.value = prefs.getBoolean(KEY_BEST_PART, false)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
+        lockScreenPlayer.value = prefs.getBoolean(KEY_LOCK_SCREEN_PLAYER, false)
+        lockScreenWhenPaused.value = prefs.getBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, false)
+        lockScreenLargeClock.value = prefs.getBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, true)
+        lockScreenAnimatedArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, true)
+        lockScreenTallArtwork.value = prefs.getBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, true)
+        lockScreenQuickActions.value = prefs.getBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, true)
+        lockScreenKeepAwake.value = prefs.getBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
@@ -1312,11 +1376,14 @@ object AppSettings {
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        navBarLabelMode.value = prefs.getString(KEY_NAV_BAR_LABEL_MODE, null)
+            ?.let { stored -> NavBarLabelMode.entries.firstOrNull { it.name == stored } }
+            ?: NavBarLabelMode.ALWAYS
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
-        lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
-            .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        lyricsOffsetsBySong = LyricsOffsets.decode(prefs.getString(KEY_LYRICS_OFFSETS_MS, null))
+        lyricsOffsetMs.value = LyricsOffsets.offsetFor(lyricsOffsetsBySong, activeLyricsOffsetSongId)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -1408,6 +1475,8 @@ object AppSettings {
             webdavPassword.value,
         )
         pinnedPlaylists.value = readPinnedPlaylists()
+        pinnedItems.value = readPinnedItems()
+        dropDiscordLoginFromAndroidIdentity()
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
@@ -1624,14 +1693,30 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SLEEP_TIMER_FADE_OUT, value).apply()
     }
 
+    fun setAutomixSameAlbum(value: Boolean) {
+        automixSameAlbum.value = value
+        prefs.edit().putBoolean(KEY_AUTOMIX_SAME_ALBUM, value).apply()
+    }
+
     fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
         automixPerformanceMode.value = value
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
     }
 
-    fun setSkipSilence(value: Boolean) {
-        skipSilence.value = value
-        prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    fun setSkipSilence(@Suppress("UNUSED_PARAMETER") value: Boolean) {
+        skipSilence.value = false
+        prefs.edit().putBoolean(KEY_SKIP_SILENCE, false).apply()
+    }
+
+    /**
+     * The change applies to the next track, not to the one playing: a buffer
+     * already being filled is cancelled in place, and a completed copy the
+     * player has moved onto is left alone until the queue advances. Neither is
+     * a reason to interrupt a track someone is listening to.
+     */
+    fun setSmartTrackBuffering(value: Boolean) {
+        smartTrackBuffering.value = value
+        SmartBufferingPreference.write(prefs, value)
     }
 
     fun setDolbyAtmos(value: Boolean) {
@@ -1755,6 +1840,41 @@ object AppSettings {
     fun setKeepScreenOn(value: Boolean) {
         keepScreenOn.value = value
         prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+    }
+
+    fun setLockScreenPlayer(value: Boolean) {
+        lockScreenPlayer.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_PLAYER, value).apply()
+    }
+
+    fun setLockScreenWhenPaused(value: Boolean) {
+        lockScreenWhenPaused.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_WHEN_PAUSED, value).apply()
+    }
+
+    fun setLockScreenLargeClock(value: Boolean) {
+        lockScreenLargeClock.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_LARGE_CLOCK, value).apply()
+    }
+
+    fun setLockScreenAnimatedArtwork(value: Boolean) {
+        lockScreenAnimatedArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_ANIMATED_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenTallArtwork(value: Boolean) {
+        lockScreenTallArtwork.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_TALL_ARTWORK, value).apply()
+    }
+
+    fun setLockScreenQuickActions(value: Boolean) {
+        lockScreenQuickActions.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_QUICK_ACTIONS, value).apply()
+    }
+
+    fun setLockScreenKeepAwake(value: Boolean) {
+        lockScreenKeepAwake.value = value
+        prefs.edit().putBoolean(KEY_LOCK_SCREEN_KEEP_AWAKE, value).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -1910,6 +2030,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
     }
 
+    fun setNavBarLabelMode(mode: NavBarLabelMode) {
+        navBarLabelMode.value = mode
+        prefs.edit().putString(KEY_NAV_BAR_LABEL_MODE, mode.name).apply()
+    }
+
     fun setGlassPerformance(value: Boolean) {
         glassPerformance.value = value
         prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
@@ -1945,11 +2070,41 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LYRICS_BLUR, value).apply()
     }
 
+    fun setLyricsOffsetSong(videoId: String?) {
+        val normalizedId = videoId?.takeIf { it.isNotBlank() }
+        if (activeLyricsOffsetSongId == normalizedId) return
+        activeLyricsOffsetSongId = normalizedId
+        lyricsOffsetMs.value = LyricsOffsets.offsetFor(lyricsOffsetsBySong, normalizedId)
+    }
+
+    fun lyricsOffsetFor(videoId: String?): Int =
+        LyricsOffsets.offsetFor(lyricsOffsetsBySong, videoId)
+
     fun setLyricsOffsetMs(value: Int) {
+        val songId = activeLyricsOffsetSongId
+        if (songId == null) {
+            lyricsOffsetMs.value = 0
+            return
+        }
         val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
-        if (lyricsOffsetMs.value == normalized) return
-        lyricsOffsetMs.value = normalized
-        prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+        val next = LyricsOffsets.updated(
+            offsets = lyricsOffsetsBySong,
+            videoId = songId,
+            offsetMs = normalized,
+            minMs = MIN_LYRICS_OFFSET_MS,
+            maxMs = MAX_LYRICS_OFFSET_MS,
+        )
+        if (next != lyricsOffsetsBySong) {
+            lyricsOffsetsBySong = next
+            if (this::prefs.isInitialized) {
+                val encoded = LyricsOffsets.encode(next)
+                prefs.edit().apply {
+                    if (encoded.isEmpty()) remove(KEY_LYRICS_OFFSETS_MS)
+                    else putString(KEY_LYRICS_OFFSETS_MS, encoded)
+                }.apply()
+            }
+        }
+        lyricsOffsetMs.value = LyricsOffsets.offsetFor(next, songId)
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -2575,6 +2730,64 @@ object AppSettings {
         return browseId in updated
     }
 
+    /**
+     * Pins or unpins an album or playlist for the Library's top mosaic,
+     * returning whether it is pinned afterwards. Keeps [pinnedPlaylists] in sync.
+     */
+    fun togglePinnedItem(item: com.music.bitchord.data.model.PinnedLibraryItem): Boolean {
+        val current = pinnedItems.value
+        val exists = current.any { it.browseId == item.browseId }
+        val updated = when {
+            exists -> current.filterNot { it.browseId == item.browseId }
+            current.size >= MAX_PINNED_PLAYLISTS -> return false
+            else -> current + item
+        }
+        pinnedItems.value = updated
+        writePinnedItems(updated)
+        val playlistIds = updated
+            .filter { it.type == com.music.bitchord.data.model.BrowseType.PLAYLIST }
+            .map { it.browseId }
+        pinnedPlaylists.value = playlistIds
+        prefs.edit().putString(KEY_PINNED_PLAYLISTS, playlistIds.joinToString(",")).apply()
+        return !exists
+    }
+
+    private fun writePinnedItems(items: List<com.music.bitchord.data.model.PinnedLibraryItem>) {
+        val array = org.json.JSONArray()
+        items.forEach { item ->
+            array.put(
+                org.json.JSONObject().apply {
+                    put("browseId", item.browseId)
+                    put("title", item.title)
+                    put("subtitle", item.subtitle)
+                    if (item.thumbnailUrl != null) put("thumbnailUrl", item.thumbnailUrl)
+                    put("type", item.type.name)
+                },
+            )
+        }
+        prefs.edit().putString(KEY_PINNED_ITEMS, array.toString()).apply()
+    }
+
+    private fun readPinnedItems(): List<com.music.bitchord.data.model.PinnedLibraryItem> {
+        val raw = prefs.getString(KEY_PINNED_ITEMS, null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.optJSONObject(i) ?: continue
+                    val id = obj.optString("browseId").takeIf { it.isNotBlank() } ?: continue
+                    val title = obj.optString("title")
+                    val subtitle = obj.optString("subtitle")
+                    val thumb = obj.optString("thumbnailUrl").takeIf { it.isNotBlank() }
+                    val type = runCatching {
+                        com.music.bitchord.data.model.BrowseType.valueOf(obj.optString("type", "PLAYLIST"))
+                    }.getOrDefault(com.music.bitchord.data.model.BrowseType.PLAYLIST)
+                    add(com.music.bitchord.data.model.PinnedLibraryItem(id, title, subtitle, thumb, type))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private fun readDetailSongSorts(): Map<String, SongSort> =
         prefs.getString(KEY_DETAIL_SONG_SORTS, null)
             ?.split(",")
@@ -2589,6 +2802,32 @@ object AppSettings {
     private fun readPinnedPlaylists(): List<String> {
         val stored = prefs.getString(KEY_PINNED_PLAYLISTS, null) ?: return emptyList()
         return stored.split(",").filter { it.isNotBlank() }
+    }
+
+    /**
+     * Signs out, once, a Discord login saved before the app identified as
+     * Discord's web client.
+     *
+     * Those builds presented the web login's token as Discord's Android app,
+     * and Discord revoked it at the first gateway connection. The saved token
+     * is therefore dead, but the screens still showed the account as
+     * connected, with no presence and nothing to say why. Dropping it shows
+     * the sign-in instead. The WebView's Discord login goes too, so signing in
+     * again starts clean rather than reading the revoked token back out of it.
+     */
+    private fun dropDiscordLoginFromAndroidIdentity() {
+        if (authStore.discordToken.isNullOrEmpty() || authStore.discordTokenHasWebIdentity) return
+        authStore.discordToken = null
+        prefs.edit()
+            .remove(KEY_DISCORD_USERNAME)
+            .remove(KEY_DISCORD_NAME)
+            .remove(KEY_DISCORD_AVATAR)
+            .apply()
+        // Posted: CookieManager loads the WebView provider, which is not
+        // worth holding up launch for.
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching { com.music.bitchord.auth.clearDiscordWebSession() }
+        }
     }
 
     /** Forgets the account: token and cached profile. */
@@ -2725,6 +2964,7 @@ object AppSettings {
     private const val KEY_AUTOMIX_ART_TRANSITION = "automix_art_transition"
     private const val KEY_AUTOMIX_MINI_ART_TRANSITION = "automix_mini_art_transition"
     private const val KEY_SLEEP_TIMER_FADE_OUT = "sleep_timer_fade_out"
+    private const val KEY_AUTOMIX_SAME_ALBUM = "automix_same_album"
     private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
@@ -2760,6 +3000,13 @@ object AppSettings {
     private const val KEY_BEST_PART = "show_best_part"
     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_LOCK_SCREEN_PLAYER = "lock_screen_player"
+    private const val KEY_LOCK_SCREEN_WHEN_PAUSED = "lock_screen_when_paused"
+    private const val KEY_LOCK_SCREEN_LARGE_CLOCK = "lock_screen_large_clock"
+    private const val KEY_LOCK_SCREEN_ANIMATED_ARTWORK = "lock_screen_animated_artwork"
+    private const val KEY_LOCK_SCREEN_TALL_ARTWORK = "lock_screen_tall_artwork"
+    private const val KEY_LOCK_SCREEN_QUICK_ACTIONS = "lock_screen_quick_actions"
+    private const val KEY_LOCK_SCREEN_KEEP_AWAKE = "lock_screen_keep_awake"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
@@ -2789,10 +3036,11 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_NAV_BAR_LABEL_MODE = "nav_bar_label_mode"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
-    private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_LYRICS_OFFSETS_MS = "lyrics_offsets_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_DISABLE_ARTIST_VIDEO = "disable_artist_video"
@@ -2837,6 +3085,7 @@ object AppSettings {
     private const val KEY_PROXY_USERNAME = "proxy_username"
     private const val KEY_PROXY_PASSWORD = "proxy_password"
     private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
+    private const val KEY_PINNED_ITEMS = "pinned_library_items"
 
     private const val KEY_LASTFM_ENABLED = "lastfm_enabled"
     private const val KEY_LASTFM_USERNAME = "lastfm_username"
