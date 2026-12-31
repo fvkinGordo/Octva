@@ -14,8 +14,8 @@
 <br/>
 
 [![Version](https://img.shields.io/badge/version-1.0.0-ffffff?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/Octva/releases)
-[![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/BitChord-by-fvkingordo)
-[![License](https://img.shields.io/github/license/fvkinGordo/Octva?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/Octva/blob/main/LICENSE)
+[![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/Octva)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge&labelColor=0d1117)](https://github.com/fvkinGordo/Octva/blob/main/LICENSE)
 
 <br/>
 
@@ -80,7 +80,7 @@
 ## <a id="build"></a>Build from Source
 
 ```bash
-./gradlew :app:assembleProdDebug -Pbitchord.bundleWear=false
+./gradlew :app:assembleProdDebug -Poctva.bundleWear=false
 ```
 
 </div>

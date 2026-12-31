@@ -1386,23 +1386,74 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!requireSignIn()) return
         val playlistId = browseId.removePrefix("VL")
+        // Liked Music ("VLLM" / "LM") cannot be edited via browse/edit_playlist:
+        // YouTube Music rejects ACTION_ADD_VIDEO on "LM". Adding a suggested
+        // track to Liked Music means liking it via the like endpoint.
+        if (browseId == YtMusicRepository.LIKED_MUSIC || playlistId == "LM") {
+            setLike(song.videoId, LikeStatus.LIKE)
+            libraryStale = true
+            _detailStack.value = _detailStack.value.map { page ->
+                if (page.browseId != browseId) return@map page
+                val filteredSuggestions = page.suggestedSongs.filterNot { it.videoId == song.videoId }
+                val existing = (page.songs as? UiState.Success)?.data
+                val updatedSongs = if (existing != null && existing.none { it.videoId == song.videoId }) {
+                    UiState.Success(listOf(song.copy(thumbnailUrl = song.thumbnailUrl ?: page.thumbnailUrl)) + existing)
+                } else {
+                    page.songs
+                }
+                page.copy(songs = updatedSongs, suggestedSongs = filteredSuggestions)
+            }
+            val lib = (_library.value as? UiState.Success)?.data
+            if (lib != null && lib.likedSongs.none { it.videoId == song.videoId }) {
+                _library.value = UiState.Success(lib.copy(likedSongs = listOf(song) + lib.likedSongs))
+            }
+            return
+        }
+        // Optimistically move the track from Suggested into the playlist so the
+        // tap responds immediately; revert cleanly if YouTube refuses the edit.
+        val previousSuggestions = _detailStack.value
+            .lastOrNull { it.browseId == browseId }
+            ?.suggestedSongs
+        _detailStack.value = _detailStack.value.map { page ->
+            if (page.browseId != browseId) page
+            else page.copy(suggestedSongs = page.suggestedSongs.filterNot { it.videoId == song.videoId })
+        }
+        appendToOpenPlaylist(browseId, song, null)
         viewModelScope.launch {
             YtMusicRepository.addToPlaylist(playlistId, listOf(song.videoId)).fold(
                 onSuccess = { added ->
                     libraryStale = true
-                    _detailStack.value = _detailStack.value.map { page ->
-                        if (page.browseId != browseId) {
-                            page
-                        } else {
+                    playlistReads.remove(playlistId)
+                    val setVideoId = added[song.videoId]
+                    if (setVideoId != null) {
+                        _detailStack.value = _detailStack.value.map { page ->
+                            if (page.browseId != browseId) return@map page
+                            val current = (page.songs as? UiState.Success)?.data ?: return@map page
                             page.copy(
-                                suggestedSongs = page.suggestedSongs
-                                    .filterNot { it.videoId == song.videoId },
+                                songs = UiState.Success(
+                                    current.map { row ->
+                                        if (row.videoId == song.videoId && row.setVideoId == null) {
+                                            row.copy(setVideoId = setVideoId)
+                                        } else {
+                                            row
+                                        }
+                                    },
+                                ),
                             )
                         }
                     }
-                    appendToOpenPlaylist(browseId, song, added[song.videoId])
                 },
-                onFailure = {},
+                onFailure = { error ->
+                    android.util.Log.w("Octva", "addSuggestedSong($playlistId, ${song.videoId}) failed: ${error.message}")
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (page.browseId != browseId) return@map page
+                        val current = (page.songs as? UiState.Success)?.data
+                        page.copy(
+                            songs = if (current != null) UiState.Success(current.filterNot { it.videoId == song.videoId && it.setVideoId == null }) else page.songs,
+                            suggestedSongs = previousSuggestions ?: page.suggestedSongs,
+                        )
+                    }
+                },
             )
         }
     }
@@ -3279,6 +3330,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // in is given the chance to bring them first.
             val editable = state is UiState.Success && suggested.isEmpty() && (
                 localPlaylist != null ||
+                    (browseId == YtMusicRepository.LIKED_MUSIC && authStore.isSignedIn) ||
                     (resolved == BrowseType.PLAYLIST && (owned ?: _playlistOwned.value[browseId]) == true)
                 )
             if (editable) {

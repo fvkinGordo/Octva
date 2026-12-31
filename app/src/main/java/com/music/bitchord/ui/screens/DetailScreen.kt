@@ -2205,12 +2205,16 @@ private fun SuggestedSongRow(
             DownloadedBadge(song.videoId, downloadedTint)
         }
         Spacer(Modifier.width(8.dp))
+        val haptics = rememberHaptics()
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(40.dp)
                 .clip(CircleShape)
                 .background(palette.accent.copy(alpha = 0.16f))
-                .clickable(onClick = onAdd),
+                .clickable {
+                    haptics.play(Haptic.Tap)
+                    onAdd()
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(

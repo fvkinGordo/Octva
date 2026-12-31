@@ -239,6 +239,13 @@ fun GlassNavBar(
     val expandedTabsRowReservedHeight = if (searchCompactHeight) inlineBarHeight + compactBottomLift else null
 
     val searchTab = tabs.getOrNull(standaloneIndex)
+    var lastNonSearchTabIndex by remember {
+        mutableIntStateOf(if (selectedIndex != standaloneIndex) selectedIndex else 0)
+    }
+    if (selectedIndex != standaloneIndex && selectedIndex in tabs.indices) {
+        lastNonSearchTabIndex = selectedIndex
+    }
+    val lastTab = tabs.getOrNull(lastNonSearchTabIndex) ?: tabs.firstOrNull()
 
     BoxWithConstraints(
         modifier = modifier
@@ -395,15 +402,55 @@ fun GlassNavBar(
             }
         }
 
-        // Morphing Liquid Glass search pill:
-        // - Normal mode: spans fullWidth at BottomEnd, exact expanded bar height.
-        // - Compact mode: locked to the exact inline horizontal bounds
-        //   (INLINE_GUTTER on both sides) and exact inline vertical level
-        //   (INLINE_LIFT when keyboard is closed), so the two 48dp circles unite
-        //   into the search pill and separate back with 0px shift.
+        // Expanded Search row:
+        // - Left: circular button showing the last active tab (Home/Explore/Radio/Library),
+        //   matching the exact height and Liquid Glass material of the search pill.
+        //   Tapping it exits Search and returns straight to that tab.
+        // - Right: Morphing Liquid Glass search pill expanding leftward up to the tab circle.
         if (searchProgress > 0.001f && searchTab != null) {
             val compactHorizontalInset = if (searchCompactHeight) INLINE_GUTTER - NAV_BAR_GUTTER else 0.dp
-            val morphMaxWidth = (fullWidth - compactHorizontalInset * 2).coerceAtLeast(activeSearchHeight)
+            val gap = if (searchCompactHeight) INLINE_SPACING else SPLIT_BAR_SPACING
+            val leftCircleReserve = if (lastTab != null) activeSearchHeight + gap else 0.dp
+            val morphMaxWidth = (fullWidth - compactHorizontalInset * 2 - leftCircleReserve)
+                .coerceAtLeast(activeSearchHeight)
+
+            if (lastTab != null) {
+                val circleAlpha = if (searchCompactHeight) {
+                    searchProgress.coerceIn(0f, 1f)
+                } else {
+                    ((searchProgress - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                }
+                val circleScale = if (searchCompactHeight) 1f else (0.78f + 0.22f * searchProgress.coerceIn(0f, 1f))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = compactHorizontalInset, bottom = compactBottomLift)
+                        .size(activeSearchHeight)
+                        .graphicsLayer {
+                            alpha = circleAlpha
+                            scaleX = circleScale
+                            scaleY = circleScale
+                        }
+                        .then(glassSurface())
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            enabled = isSearching,
+                        ) {
+                            haptics.play(Haptic.Select)
+                            onDismissSearch()
+                        },
+                ) {
+                    Icon(
+                        imageVector = lastTab.icon,
+                        contentDescription = lastTab.label,
+                        tint = contentColor,
+                        modifier = Modifier.size(TAB_ICON_SIZE),
+                    )
+                }
+            }
+
             MorphingSearchPill(
                 progress = searchProgress,
                 isSearching = isSearching,
