@@ -1440,7 +1440,7 @@
     <string name="onboarding_sign_in_google">Google से साइन इन करें</string>
     <string name="onboarding_skip_sign_in">साइन इन छोड़ें</string>
     <string name="onboarding_back">वापस</string>
-    <string name="wear_os_section">Wear OS के लिए Octva</string>
+    <string name="wear_os_section">Wear OS के लिए BitChord</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">आपकी घड़ियाँ</string>
     <string name="wear_os_value_none">कोई घड़ी नहीं</string>
@@ -1450,7 +1450,7 @@
     <string name="wear_os_no_watch">कोई घड़ी कनेक्ट नहीं है</string>
     <string name="wear_os_no_watch_subtitle">पहले Wear OS घड़ी को उसके कंपेनियन ऐप में इस फ़ोन से पेयर करें।</string>
     <string name="wear_os_checking">जाँच हो रही है…</string>
-    <string name="wear_os_not_installed">Octva इस घड़ी पर नहीं है</string>
+    <string name="wear_os_not_installed">BitChord इस घड़ी पर नहीं है</string>
     <string name="wear_os_up_to_date">अप-टू-डेट · %1$s</string>
     <string name="wear_os_update_available">अपडेट उपलब्ध है</string>
     <string name="wear_os_unknown">इंस्टॉल है · वर्शन की जाँच नहीं हो सकी</string>
@@ -1467,7 +1467,7 @@
     <string name="wear_os_searching">Wi-Fi पर आपकी घड़ी खोजी जा रही है…</string>
     <string name="wear_os_found">आपकी घड़ी मिल गई</string>
     <string name="wear_os_pairing">पेयर हो रहा है…</string>
-    <string name="wear_os_installing">आपकी घड़ी पर Octva इंस्टॉल हो रहा है…</string>
+    <string name="wear_os_installing">आपकी घड़ी पर BitChord इंस्टॉल हो रहा है…</string>
     <string name="wear_os_installed">इंस्टॉल हो गया। अब आप वायरलेस डीबगिंग फिर से बंद कर सकते हैं।</string>
     <string name="wear_os_failed">यह काम नहीं किया (%1$s)। कोड जाँचें और फिर कोशिश करें।</string>
     <string name="wear_os_unsupported">घड़ी पर इंस्टॉल करने के लिए इस फ़ोन में Android 11 या उसके बाद का वर्शन चाहिए।</string>
@@ -1751,16 +1751,16 @@
     <string name="connect_pair_decline">अभी नहीं</string>
     <string name="connect_playing_on">%1$s पर चल रहा है</string>
     <string name="connect_to_pc">PC से कनेक्ट करें</string>
-    <string name="connect_subtitle">Wi-Fi, हॉटस्पॉट या USB से डेस्कटॉप के Octva पर चलाएँ</string>
+    <string name="connect_subtitle">Wi-Fi, हॉटस्पॉट या USB से डेस्कटॉप के BitChord पर चलाएँ</string>
     <string name="connect_off">बंद</string>
     <string name="connect_connected_to">%1$s से कनेक्ट है</string>
     <string name="connect_paired_count">%1$d पेयर किए गए</string>
     <string name="connect_visible">आपके PC को दिखाई देगा</string>
-    <string name="connect_visible_subtitle">इससे इस नेटवर्क के किसी PC पर मौजूद Octva इस फ़ोन को ढूँढ सकता है। सिर्फ़ पेयर किए गए PC ही इसे कंट्रोल कर सकते हैं।</string>
+    <string name="connect_visible_subtitle">इससे इस नेटवर्क के किसी PC पर मौजूद BitChord इस फ़ोन को ढूँढ सकता है। सिर्फ़ पेयर किए गए PC ही इसे कंट्रोल कर सकते हैं।</string>
     <string name="connect_this_phone">नाम</string>
     <string name="connect_your_pcs">आपके PC</string>
     <string name="connect_no_pcs">अभी कोई PC पेयर नहीं है</string>
-    <string name="connect_how_to_pair">अपने PC पर Octva → Devices → Pair a phone खोलें, फिर यहाँ कोड स्वीकार करें।</string>
+    <string name="connect_how_to_pair">अपने PC पर BitChord → Devices → Pair a phone खोलें, फिर यहाँ कोड स्वीकार करें।</string>
     <string name="connect_peer_connected">कनेक्टेड</string>
     <string name="connect_peer_playing">%1$s चल रहा है</string>
     <string name="connect_peer_away">इस नेटवर्क पर नहीं है</string>
@@ -1772,6 +1772,6 @@
     <string name="connect_addon_already">%1$s पहले से यहाँ है</string>
     <string name="connect_addon_failed">%1$s नहीं जोड़ा जा सका</string>
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
-    <string name="connect_download_pc">PC के लिए Octva डाउनलोड करें</string>
+    <string name="connect_download_pc">PC के लिए BitChord डाउनलोड करें</string>
     <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर मुफ़्त</string>
 </resources>

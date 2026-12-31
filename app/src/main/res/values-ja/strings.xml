@@ -1418,7 +1418,7 @@
     <string name="onboarding_sign_in_google">Googleでログイン</string>
     <string name="onboarding_skip_sign_in">ログインをスキップ</string>
     <string name="onboarding_back">戻る</string>
-    <string name="wear_os_section">Wear OS 向け Octva</string>
+    <string name="wear_os_section">Wear OS 向け BitChord</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">お使いのウォッチ</string>
     <string name="wear_os_value_none">ウォッチなし</string>
@@ -1428,7 +1428,7 @@
     <string name="wear_os_no_watch">接続されたウォッチがありません</string>
     <string name="wear_os_no_watch_subtitle">まず、ウォッチのコンパニオンアプリで Wear OS ウォッチをこのスマートフォンとペア設定してください。</string>
     <string name="wear_os_checking">確認中…</string>
-    <string name="wear_os_not_installed">このウォッチには Octva がインストールされていません</string>
+    <string name="wear_os_not_installed">このウォッチには BitChord がインストールされていません</string>
     <string name="wear_os_up_to_date">最新 · %1$s</string>
     <string name="wear_os_update_available">アップデートあり</string>
     <string name="wear_os_unknown">インストール済み · バージョンを確認できませんでした</string>
@@ -1445,7 +1445,7 @@
     <string name="wear_os_searching">Wi-Fi でウォッチを検索中…</string>
     <string name="wear_os_found">ウォッチが見つかりました</string>
     <string name="wear_os_pairing">ペア設定中…</string>
-    <string name="wear_os_installing">ウォッチに Octva をインストール中…</string>
+    <string name="wear_os_installing">ウォッチに BitChord をインストール中…</string>
     <string name="wear_os_installed">インストールしました。ワイヤレスデバッグはオフに戻して構いません。</string>
     <string name="wear_os_failed">うまくいきませんでした（%1$s）。コードを確認してもう一度お試しください。</string>
     <string name="wear_os_unsupported">ウォッチへのインストールには、このスマートフォンが Android 11 以降である必要があります。</string>
@@ -1723,16 +1723,16 @@
     <string name="connect_pair_decline">後で</string>
     <string name="connect_playing_on">%1$sで再生中</string>
     <string name="connect_to_pc">PCに接続</string>
-    <string name="connect_subtitle">Wi-Fi、テザリング、USB経由でデスクトップ版Octvaで再生</string>
+    <string name="connect_subtitle">Wi-Fi、テザリング、USB経由でデスクトップ版BitChordで再生</string>
     <string name="connect_off">オフ</string>
     <string name="connect_connected_to">%1$sに接続中</string>
     <string name="connect_paired_count">%1$d台ペア設定済み</string>
     <string name="connect_visible">PCに表示する</string>
-    <string name="connect_visible_subtitle">このネットワーク上のPCのOctvaがこのスマートフォンを見つけられるようにします。操作できるのはペア設定したPCだけです。</string>
+    <string name="connect_visible_subtitle">このネットワーク上のPCのBitChordがこのスマートフォンを見つけられるようにします。操作できるのはペア設定したPCだけです。</string>
     <string name="connect_this_phone">名前</string>
     <string name="connect_your_pcs">登録済みのPC</string>
     <string name="connect_no_pcs">ペア設定したPCはまだありません</string>
-    <string name="connect_how_to_pair">PCでOctvaを開き、Devices → Pair a phone を選んでから、ここでコードを承認してください。</string>
+    <string name="connect_how_to_pair">PCでBitChordを開き、Devices → Pair a phone を選んでから、ここでコードを承認してください。</string>
     <string name="connect_peer_connected">接続済み</string>
     <string name="connect_peer_playing">%1$sを再生中</string>
     <string name="connect_peer_away">このネットワークにありません</string>
@@ -1744,6 +1744,6 @@
     <string name="connect_addon_already">%1$sはすでに追加されています</string>
     <string name="connect_addon_failed">%1$sを追加できませんでした</string>
     <string name="connect_footer">同じWi-FiまたはEthernetネットワーク、このスマートフォンのテザリング、USBテザリングで利用できます。ペア設定したPCは、再起動やIPアドレスの変更後も自動で再接続します。</string>
-    <string name="connect_download_pc">PC版Octvaをダウンロード</string>
+    <string name="connect_download_pc">PC版BitChordをダウンロード</string>
     <string name="connect_download_pc_subtitle">デスクトップアプリ（GitHubで無料）</string>
 </resources>

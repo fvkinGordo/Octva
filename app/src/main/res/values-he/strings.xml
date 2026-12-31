@@ -1449,7 +1449,7 @@
     <string name="onboarding_sign_in_google">התחברות עם Google</string>
     <string name="onboarding_skip_sign_in">דילוג על ההתחברות</string>
     <string name="onboarding_back">חזרה</string>
-    <string name="wear_os_section">Octva ל-Wear OS</string>
+    <string name="wear_os_section">BitChord ל-Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">השעונים שלך</string>
     <string name="wear_os_value_none">אין שעון</string>
@@ -1459,7 +1459,7 @@
     <string name="wear_os_no_watch">אין שעון מחובר</string>
     <string name="wear_os_no_watch_subtitle">קודם צריך לצמד שעון Wear OS לטלפון הזה באפליקציית הליווי שלו.</string>
     <string name="wear_os_checking">בודק…</string>
-    <string name="wear_os_not_installed">Octva לא מותקן בשעון הזה</string>
+    <string name="wear_os_not_installed">BitChord לא מותקן בשעון הזה</string>
     <string name="wear_os_up_to_date">מעודכן · %1$s</string>
     <string name="wear_os_update_available">יש עדכון זמין</string>
     <string name="wear_os_unknown">מותקן · לא ניתן היה לבדוק את הגרסה</string>
@@ -1476,7 +1476,7 @@
     <string name="wear_os_searching">מחפש את השעון שלך ב-Wi-Fi…</string>
     <string name="wear_os_found">השעון שלך נמצא</string>
     <string name="wear_os_pairing">מצמד…</string>
-    <string name="wear_os_installing">מתקין את Octva בשעון שלך…</string>
+    <string name="wear_os_installing">מתקין את BitChord בשעון שלך…</string>
     <string name="wear_os_installed">ההתקנה הושלמה. אפשר לכבות שוב את ניפוי הבאגים האלחוטי.</string>
     <string name="wear_os_failed">זה לא עבד (%1$s). בדקו את הקוד ונסו שוב.</string>
     <string name="wear_os_unsupported">התקנה בשעון דורשת Android 11 ומעלה בטלפון הזה.</string>
@@ -1761,16 +1761,16 @@
     <string name="connect_pair_decline">לא עכשיו</string>
     <string name="connect_playing_on">מתנגן ב-%1$s</string>
     <string name="connect_to_pc">התחברות למחשב</string>
-    <string name="connect_subtitle">ניגון ב-Octva למחשב דרך Wi-Fi, נקודה חמה או USB</string>
+    <string name="connect_subtitle">ניגון ב-BitChord למחשב דרך Wi-Fi, נקודה חמה או USB</string>
     <string name="connect_off">כבוי</string>
     <string name="connect_connected_to">מחובר ל-%1$s</string>
     <string name="connect_paired_count">%1$d משויכים</string>
     <string name="connect_visible">גלוי למחשב שלך</string>
-    <string name="connect_visible_subtitle">מאפשר ל-Octva במחשב ברשת הזו למצוא את הטלפון. רק מחשבים ששויכו יכולים לשלוט בו.</string>
+    <string name="connect_visible_subtitle">מאפשר ל-BitChord במחשב ברשת הזו למצוא את הטלפון. רק מחשבים ששויכו יכולים לשלוט בו.</string>
     <string name="connect_this_phone">שם</string>
     <string name="connect_your_pcs">המחשבים שלך</string>
     <string name="connect_no_pcs">עדיין אין מחשבים משויכים</string>
-    <string name="connect_how_to_pair">במחשב, פתחו Octva → Devices → Pair a phone ואז אשרו כאן את הקוד.</string>
+    <string name="connect_how_to_pair">במחשב, פתחו BitChord → Devices → Pair a phone ואז אשרו כאן את הקוד.</string>
     <string name="connect_peer_connected">מחובר</string>
     <string name="connect_peer_playing">מנגן את %1$s</string>
     <string name="connect_peer_away">לא ברשת הזו</string>
@@ -1782,6 +1782,6 @@
     <string name="connect_addon_already">%1$s כבר נמצא כאן</string>
     <string name="connect_addon_failed">לא ניתן להוסיף את %1$s</string>
     <string name="connect_footer">פועל באותה רשת Wi-Fi או Ethernet, בנקודה החמה של הטלפון ובשיתוף אינטרנט דרך USB. מחשב משויך מתחבר מחדש בעצמו, גם אחרי הפעלה מחדש או שינוי כתובת IP.</string>
-    <string name="connect_download_pc">הורדת Octva למחשב</string>
+    <string name="connect_download_pc">הורדת BitChord למחשב</string>
     <string name="connect_download_pc_subtitle">אפליקציית המחשב, בחינם ב-GitHub</string>
 </resources>

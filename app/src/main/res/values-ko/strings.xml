@@ -1283,7 +1283,7 @@
     <string name="onboarding_skip_sign_in">로그인 건너뛰기</string>
     <string name="onboarding_back">뒤로</string>
     <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">Wear OS용 Octva</string>
+    <string name="wear_os_section">Wear OS용 BitChord</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">내 워치</string>
     <string name="wear_os_value_none">워치 없음</string>
@@ -1293,7 +1293,7 @@
     <string name="wear_os_no_watch">연결된 워치 없음</string>
     <string name="wear_os_no_watch_subtitle">먼저 컴패니언 앱에서 이 휴대전화와 Wear OS 워치를 페어링하세요.</string>
     <string name="wear_os_checking">확인 중…</string>
-    <string name="wear_os_not_installed">Octva가 이 시계에 없습니다</string>
+    <string name="wear_os_not_installed">BitChord가 이 시계에 없습니다</string>
     <string name="wear_os_up_to_date">최신 버전 · %1$s</string>
     <string name="wear_os_update_available">업데이트 가능</string>
     <string name="wear_os_unknown">설치됨 · 버전 확인 불가</string>
@@ -1310,7 +1310,7 @@
     <string name="wear_os_searching">Wi-Fi에서 워치 찾는 중…</string>
     <string name="wear_os_found">워치 찾음</string>
     <string name="wear_os_pairing">페어링…</string>
-    <string name="wear_os_installing">워치에서 Octva 설치 중…</string>
+    <string name="wear_os_installing">워치에서 BitChord 설치 중…</string>
     <string name="wear_os_installed">설치됨. 무선 디버깅을 다시 끄셔도 됩니다.</string>
     <string name="wear_os_failed">실패 (%1$s). 코드를 확인하고 다시 시도하세요.</string>
     <string name="wear_os_unsupported">워치에 설치하려면 휴대전화의 Android 버전이 11 이상이어야 합니다.</string>
@@ -1598,16 +1598,16 @@
     <string name="connect_pair_decline">나중에</string>
     <string name="connect_playing_on">%1$s에서 재생 중</string>
     <string name="connect_to_pc">PC에 연결</string>
-    <string name="connect_subtitle">Wi-Fi, 핫스팟 또는 USB로 데스크톱용 Octva에서 재생</string>
+    <string name="connect_subtitle">Wi-Fi, 핫스팟 또는 USB로 데스크톱용 BitChord에서 재생</string>
     <string name="connect_off">꺼짐</string>
     <string name="connect_connected_to">%1$s에 연결됨</string>
     <string name="connect_paired_count">%1$d대 페어링됨</string>
     <string name="connect_visible">PC에 표시</string>
-    <string name="connect_visible_subtitle">이 네트워크의 PC에 있는 Octva가 이 휴대전화를 찾을 수 있습니다. 페어링한 PC만 제어할 수 있습니다.</string>
+    <string name="connect_visible_subtitle">이 네트워크의 PC에 있는 BitChord가 이 휴대전화를 찾을 수 있습니다. 페어링한 PC만 제어할 수 있습니다.</string>
     <string name="connect_this_phone">이름</string>
     <string name="connect_your_pcs">내 PC</string>
     <string name="connect_no_pcs">아직 페어링된 PC가 없습니다</string>
-    <string name="connect_how_to_pair">PC에서 Octva → Devices → Pair a phone을 연 다음 여기에서 코드를 수락하세요.</string>
+    <string name="connect_how_to_pair">PC에서 BitChord → Devices → Pair a phone을 연 다음 여기에서 코드를 수락하세요.</string>
     <string name="connect_peer_connected">연결됨</string>
     <string name="connect_peer_playing">%1$s 재생 중</string>
     <string name="connect_peer_away">이 네트워크에 없음</string>
@@ -1619,6 +1619,6 @@
     <string name="connect_addon_already">%1$s은(는) 이미 있습니다</string>
     <string name="connect_addon_failed">%1$s을(를) 추가할 수 없습니다</string>
     <string name="connect_footer">같은 Wi-Fi 또는 이더넷 네트워크, 이 휴대전화의 핫스팟, USB 테더링에서 작동합니다. 페어링한 PC는 다시 시작하거나 IP 주소가 바뀌어도 자동으로 다시 연결됩니다.</string>
-    <string name="connect_download_pc">PC용 Octva 다운로드</string>
+    <string name="connect_download_pc">PC용 BitChord 다운로드</string>
     <string name="connect_download_pc_subtitle">데스크톱 앱, GitHub에서 무료</string>
 </resources>

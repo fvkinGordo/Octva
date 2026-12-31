@@ -1357,7 +1357,7 @@
     <string name="onboarding_sign_in_google">Đăng nhập bằng Google</string>
     <string name="onboarding_skip_sign_in">Bỏ qua đăng nhập</string>
     <string name="onboarding_back">Quay lại</string>
-    <string name="wear_os_section">Octva cho Wear OS</string>
+    <string name="wear_os_section">BitChord cho Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Đồng hồ của bạn</string>
     <string name="wear_os_value_none">Không có đồng hồ</string>
@@ -1367,7 +1367,7 @@
     <string name="wear_os_no_watch">Chưa kết nối đồng hồ nào</string>
     <string name="wear_os_no_watch_subtitle">Trước tiên hãy ghép nối đồng hồ Wear OS với điện thoại này trong ứng dụng đồng hành của đồng hồ.</string>
     <string name="wear_os_checking">Đang kiểm tra…</string>
-    <string name="wear_os_not_installed">Octva chưa có trên đồng hồ này</string>
+    <string name="wear_os_not_installed">BitChord chưa có trên đồng hồ này</string>
     <string name="wear_os_up_to_date">Mới nhất · %1$s</string>
     <string name="wear_os_update_available">Có bản cập nhật</string>
     <string name="wear_os_unknown">Đã cài đặt · không thể kiểm tra phiên bản</string>
@@ -1384,7 +1384,7 @@
     <string name="wear_os_searching">Đang tìm đồng hồ của bạn trên Wi-Fi…</string>
     <string name="wear_os_found">Đã tìm thấy đồng hồ của bạn</string>
     <string name="wear_os_pairing">Đang ghép nối…</string>
-    <string name="wear_os_installing">Đang cài Octva lên đồng hồ của bạn…</string>
+    <string name="wear_os_installing">Đang cài BitChord lên đồng hồ của bạn…</string>
     <string name="wear_os_installed">Đã cài đặt. Bạn có thể tắt lại Gỡ lỗi không dây.</string>
     <string name="wear_os_failed">Không thành công (%1$s). Hãy kiểm tra mã và thử lại.</string>
     <string name="wear_os_unsupported">Cài đặt trên đồng hồ cần điện thoại này chạy Android 11 trở lên.</string>
@@ -1662,16 +1662,16 @@
     <string name="connect_pair_decline">Để sau</string>
     <string name="connect_playing_on">Đang phát trên %1$s</string>
     <string name="connect_to_pc">Kết nối với máy tính</string>
-    <string name="connect_subtitle">Phát trên Octva cho máy tính qua Wi-Fi, điểm phát sóng hoặc USB</string>
+    <string name="connect_subtitle">Phát trên BitChord cho máy tính qua Wi-Fi, điểm phát sóng hoặc USB</string>
     <string name="connect_off">Tắt</string>
     <string name="connect_connected_to">Đã kết nối với %1$s</string>
     <string name="connect_paired_count">Đã ghép đôi %1$d</string>
     <string name="connect_visible">Hiển thị với máy tính</string>
-    <string name="connect_visible_subtitle">Cho phép Octva trên máy tính trong mạng này tìm thấy điện thoại. Chỉ máy tính đã ghép đôi mới điều khiển được.</string>
+    <string name="connect_visible_subtitle">Cho phép BitChord trên máy tính trong mạng này tìm thấy điện thoại. Chỉ máy tính đã ghép đôi mới điều khiển được.</string>
     <string name="connect_this_phone">Tên</string>
     <string name="connect_your_pcs">Máy tính của bạn</string>
     <string name="connect_no_pcs">Chưa ghép đôi máy tính nào</string>
-    <string name="connect_how_to_pair">Trên máy tính, mở Octva → Devices → Pair a phone, rồi chấp nhận mã tại đây.</string>
+    <string name="connect_how_to_pair">Trên máy tính, mở BitChord → Devices → Pair a phone, rồi chấp nhận mã tại đây.</string>
     <string name="connect_peer_connected">Đã kết nối</string>
     <string name="connect_peer_playing">Đang phát %1$s</string>
     <string name="connect_peer_away">Không có trong mạng này</string>
@@ -1683,6 +1683,6 @@
     <string name="connect_addon_already">%1$s đã có ở đây</string>
     <string name="connect_addon_failed">Không thể thêm %1$s</string>
     <string name="connect_footer">Hoạt động trên cùng mạng Wi-Fi hoặc Ethernet, qua điểm phát sóng của điện thoại này và chia sẻ kết nối qua USB. Máy tính đã ghép đôi sẽ tự kết nối lại, kể cả sau khi khởi động lại hoặc đổi địa chỉ IP.</string>
-    <string name="connect_download_pc">Tải Octva cho máy tính</string>
+    <string name="connect_download_pc">Tải BitChord cho máy tính</string>
     <string name="connect_download_pc_subtitle">Ứng dụng máy tính, miễn phí trên GitHub</string>
 </resources>

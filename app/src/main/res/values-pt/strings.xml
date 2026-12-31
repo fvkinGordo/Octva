@@ -1445,7 +1445,7 @@
     <string name="onboarding_sign_in_google">Entrar com o Google</string>
     <string name="onboarding_skip_sign_in">Pular login</string>
     <string name="onboarding_back">Voltar</string>
-    <string name="wear_os_section">Octva para Wear OS</string>
+    <string name="wear_os_section">BitChord para Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Seus relógios</string>
     <string name="wear_os_value_none">Nenhum relógio</string>
@@ -1455,7 +1455,7 @@
     <string name="wear_os_no_watch">Nenhum relógio conectado</string>
     <string name="wear_os_no_watch_subtitle">Primeiro, pareie um relógio Wear OS com este telefone no app complementar dele.</string>
     <string name="wear_os_checking">Verificando…</string>
-    <string name="wear_os_not_installed">O Octva não está neste relógio</string>
+    <string name="wear_os_not_installed">O BitChord não está neste relógio</string>
     <string name="wear_os_up_to_date">Atualizado · %1$s</string>
     <string name="wear_os_update_available">Atualização disponível</string>
     <string name="wear_os_unknown">Instalado · não foi possível verificar a versão</string>
@@ -1472,7 +1472,7 @@
     <string name="wear_os_searching">Procurando seu relógio no Wi-Fi…</string>
     <string name="wear_os_found">Relógio encontrado</string>
     <string name="wear_os_pairing">Pareando…</string>
-    <string name="wear_os_installing">Instalando o Octva no seu relógio…</string>
+    <string name="wear_os_installing">Instalando o BitChord no seu relógio…</string>
     <string name="wear_os_installed">Instalado. Você pode desativar a depuração sem fio novamente.</string>
     <string name="wear_os_failed">Não deu certo (%1$s). Verifique o código e tente de novo.</string>
     <string name="wear_os_unsupported">Instalar em um relógio exige Android 11 ou superior neste telefone.</string>
@@ -1761,16 +1761,16 @@
     <string name="connect_pair_decline">Agora não</string>
     <string name="connect_playing_on">Reproduzindo em %1$s</string>
     <string name="connect_to_pc">Conectar ao PC</string>
-    <string name="connect_subtitle">Reproduza no Octva para computador por Wi-Fi, hotspot ou USB</string>
+    <string name="connect_subtitle">Reproduza no BitChord para computador por Wi-Fi, hotspot ou USB</string>
     <string name="connect_off">Desativado</string>
     <string name="connect_connected_to">Conectado a %1$s</string>
     <string name="connect_paired_count">%1$d pareado(s)</string>
     <string name="connect_visible">Visível para o seu PC</string>
-    <string name="connect_visible_subtitle">Permite que o Octva em um PC nesta rede encontre este celular. Só os PCs pareados podem controlá-lo.</string>
+    <string name="connect_visible_subtitle">Permite que o BitChord em um PC nesta rede encontre este celular. Só os PCs pareados podem controlá-lo.</string>
     <string name="connect_this_phone">Nome</string>
     <string name="connect_your_pcs">Seus PCs</string>
     <string name="connect_no_pcs">Nenhum PC pareado ainda</string>
-    <string name="connect_how_to_pair">No PC, abra Octva → Devices → Pair a phone e aceite o código aqui.</string>
+    <string name="connect_how_to_pair">No PC, abra BitChord → Devices → Pair a phone e aceite o código aqui.</string>
     <string name="connect_peer_connected">Conectado</string>
     <string name="connect_peer_playing">Reproduzindo %1$s</string>
     <string name="connect_peer_away">Fora desta rede</string>
@@ -1782,6 +1782,6 @@
     <string name="connect_addon_already">%1$s já está aqui</string>
     <string name="connect_addon_failed">Não foi possível adicionar %1$s</string>
     <string name="connect_footer">Funciona na mesma rede Wi-Fi ou Ethernet, no hotspot deste celular e por ancoragem USB. Um PC pareado se reconecta sozinho, mesmo após reiniciar ou mudar de endereço IP.</string>
-    <string name="connect_download_pc">Baixar o Octva para PC</string>
+    <string name="connect_download_pc">Baixar o BitChord para PC</string>
     <string name="connect_download_pc_subtitle">O app para computador, grátis no GitHub</string>
 </resources>

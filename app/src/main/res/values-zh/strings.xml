@@ -1411,7 +1411,7 @@
     <string name="onboarding_sign_in_google">使用 Google 登录</string>
     <string name="onboarding_skip_sign_in">跳过登录</string>
     <string name="onboarding_back">返回</string>
-    <string name="wear_os_section">适用于 Wear OS 的 Octva</string>
+    <string name="wear_os_section">适用于 Wear OS 的 BitChord</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">你的手表</string>
     <string name="wear_os_value_none">没有手表</string>
@@ -1421,7 +1421,7 @@
     <string name="wear_os_no_watch">未连接手表</string>
     <string name="wear_os_no_watch_subtitle">请先在 Wear OS 手表的配套应用中将其与这部手机配对。</string>
     <string name="wear_os_checking">正在检查…</string>
-    <string name="wear_os_not_installed">这块手表上没有 Octva</string>
+    <string name="wear_os_not_installed">这块手表上没有 BitChord</string>
     <string name="wear_os_up_to_date">已是最新 · %1$s</string>
     <string name="wear_os_update_available">有可用更新</string>
     <string name="wear_os_unknown">已安装 · 无法检查版本</string>
@@ -1438,7 +1438,7 @@
     <string name="wear_os_searching">正在 Wi-Fi 上查找你的手表…</string>
     <string name="wear_os_found">已找到你的手表</string>
     <string name="wear_os_pairing">正在配对…</string>
-    <string name="wear_os_installing">正在将 Octva 安装到你的手表…</string>
+    <string name="wear_os_installing">正在将 BitChord 安装到你的手表…</string>
     <string name="wear_os_installed">已安装。你可以再次关闭无线调试。</string>
     <string name="wear_os_failed">未成功（%1$s）。请检查代码后重试。</string>
     <string name="wear_os_unsupported">安装到手表需要这部手机运行 Android 11 或更高版本。</string>
@@ -1722,16 +1722,16 @@
     <string name="connect_pair_decline">暂不</string>
     <string name="connect_playing_on">正在%1$s上播放</string>
     <string name="connect_to_pc">连接到电脑</string>
-    <string name="connect_subtitle">通过 Wi-Fi、热点或 USB 在桌面版 Octva 上播放</string>
+    <string name="connect_subtitle">通过 Wi-Fi、热点或 USB 在桌面版 BitChord 上播放</string>
     <string name="connect_off">关闭</string>
     <string name="connect_connected_to">已连接到%1$s</string>
     <string name="connect_paired_count">已配对 %1$d 台</string>
     <string name="connect_visible">对电脑可见</string>
-    <string name="connect_visible_subtitle">允许此网络中电脑上的 Octva 发现本手机。只有已配对的电脑才能控制它。</string>
+    <string name="connect_visible_subtitle">允许此网络中电脑上的 BitChord 发现本手机。只有已配对的电脑才能控制它。</string>
     <string name="connect_this_phone">名称</string>
     <string name="connect_your_pcs">你的电脑</string>
     <string name="connect_no_pcs">尚未配对任何电脑</string>
-    <string name="connect_how_to_pair">在电脑上打开 Octva → Devices → Pair a phone，然后在此处接受代码。</string>
+    <string name="connect_how_to_pair">在电脑上打开 BitChord → Devices → Pair a phone，然后在此处接受代码。</string>
     <string name="connect_peer_connected">已连接</string>
     <string name="connect_peer_playing">正在播放%1$s</string>
     <string name="connect_peer_away">不在此网络中</string>
@@ -1743,6 +1743,6 @@
     <string name="connect_addon_already">%1$s已存在</string>
     <string name="connect_addon_failed">无法添加%1$s</string>
     <string name="connect_footer">适用于同一 Wi-Fi 或以太网、本手机的热点以及 USB 网络共享。已配对的电脑会自动重新连接，即使重启或 IP 地址变更后也一样。</string>
-    <string name="connect_download_pc">下载电脑版 Octva</string>
+    <string name="connect_download_pc">下载电脑版 BitChord</string>
     <string name="connect_download_pc_subtitle">桌面应用，在 GitHub 上免费获取</string>
 </resources>

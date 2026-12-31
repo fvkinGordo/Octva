@@ -1472,7 +1472,7 @@
     <string name="onboarding_sign_in_google">Войти через Google</string>
     <string name="onboarding_skip_sign_in">Пропустить вход</string>
     <string name="onboarding_back">Назад</string>
-    <string name="wear_os_section">Octva для Wear OS</string>
+    <string name="wear_os_section">BitChord для Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Ваши часы</string>
     <string name="wear_os_value_none">Нет часов</string>
@@ -1482,7 +1482,7 @@
     <string name="wear_os_no_watch">Часы не подключены</string>
     <string name="wear_os_no_watch_subtitle">Сначала подключите часы Wear OS к этому телефону в их приложении-компаньоне.</string>
     <string name="wear_os_checking">Проверка…</string>
-    <string name="wear_os_not_installed">Octva не установлен на этих часах</string>
+    <string name="wear_os_not_installed">BitChord не установлен на этих часах</string>
     <string name="wear_os_up_to_date">Актуальная версия · %1$s</string>
     <string name="wear_os_update_available">Доступно обновление</string>
     <string name="wear_os_unknown">Установлено · не удалось проверить версию</string>
@@ -1499,7 +1499,7 @@
     <string name="wear_os_searching">Поиск часов в сети Wi-Fi…</string>
     <string name="wear_os_found">Часы найдены</string>
     <string name="wear_os_pairing">Подключение…</string>
-    <string name="wear_os_installing">Установка Octva на часы…</string>
+    <string name="wear_os_installing">Установка BitChord на часы…</string>
     <string name="wear_os_installed">Установлено. Отладку по Wi-Fi можно снова выключить.</string>
     <string name="wear_os_failed">Не получилось (%1$s). Проверьте код и повторите попытку.</string>
     <string name="wear_os_unsupported">Для установки на часы на этом телефоне нужен Android 11 или новее.</string>
@@ -1795,16 +1795,16 @@
     <string name="connect_pair_decline">Не сейчас</string>
     <string name="connect_playing_on">Играет на %1$s</string>
     <string name="connect_to_pc">Подключиться к ПК</string>
-    <string name="connect_subtitle">Воспроизведение в Octva на компьютере по Wi-Fi, через точку доступа или USB</string>
+    <string name="connect_subtitle">Воспроизведение в BitChord на компьютере по Wi-Fi, через точку доступа или USB</string>
     <string name="connect_off">Выкл.</string>
     <string name="connect_connected_to">Подключено к %1$s</string>
     <string name="connect_paired_count">Сопряжено: %1$d</string>
     <string name="connect_visible">Виден вашему ПК</string>
-    <string name="connect_visible_subtitle">Позволяет Octva на ПК в этой сети найти этот телефон. Управлять им могут только сопряжённые ПК.</string>
+    <string name="connect_visible_subtitle">Позволяет BitChord на ПК в этой сети найти этот телефон. Управлять им могут только сопряжённые ПК.</string>
     <string name="connect_this_phone">Имя</string>
     <string name="connect_your_pcs">Ваши ПК</string>
     <string name="connect_no_pcs">Пока нет сопряжённых ПК</string>
-    <string name="connect_how_to_pair">На ПК откройте Octva → Devices → Pair a phone, затем примите код здесь.</string>
+    <string name="connect_how_to_pair">На ПК откройте BitChord → Devices → Pair a phone, затем примите код здесь.</string>
     <string name="connect_peer_connected">Подключено</string>
     <string name="connect_peer_playing">Играет %1$s</string>
     <string name="connect_peer_away">Не в этой сети</string>
@@ -1816,6 +1816,6 @@
     <string name="connect_addon_already">%1$s уже есть</string>
     <string name="connect_addon_failed">Не удалось добавить %1$s</string>
     <string name="connect_footer">Работает в одной сети Wi-Fi или Ethernet, через точку доступа этого телефона и через USB-модем. Сопряжённый ПК переподключается сам, даже после перезагрузки или смены IP-адреса.</string>
-    <string name="connect_download_pc">Скачать Octva для ПК</string>
+    <string name="connect_download_pc">Скачать BitChord для ПК</string>
     <string name="connect_download_pc_subtitle">Приложение для компьютера, бесплатно на GitHub</string>
 </resources>

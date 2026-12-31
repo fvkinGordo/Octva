@@ -1417,7 +1417,7 @@
     <string name="onboarding_sign_in_google">Masuk dengan Google</string>
     <string name="onboarding_skip_sign_in">Lewati masuk</string>
     <string name="onboarding_back">Kembali</string>
-    <string name="wear_os_section">Octva untuk Wear OS</string>
+    <string name="wear_os_section">BitChord untuk Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Jam tangan Anda</string>
     <string name="wear_os_value_none">Tidak ada jam tangan</string>
@@ -1427,7 +1427,7 @@
     <string name="wear_os_no_watch">Tidak ada jam tangan yang terhubung</string>
     <string name="wear_os_no_watch_subtitle">Pasangkan dulu jam tangan Wear OS dengan ponsel ini lewat aplikasi pendampingnya.</string>
     <string name="wear_os_checking">Memeriksa…</string>
-    <string name="wear_os_not_installed">Octva tidak ada di jam tangan ini</string>
+    <string name="wear_os_not_installed">BitChord tidak ada di jam tangan ini</string>
     <string name="wear_os_up_to_date">Terbaru · %1$s</string>
     <string name="wear_os_update_available">Pembaruan tersedia</string>
     <string name="wear_os_unknown">Terpasang · versi tidak dapat diperiksa</string>
@@ -1444,7 +1444,7 @@
     <string name="wear_os_searching">Mencari jam tangan Anda di Wi-Fi…</string>
     <string name="wear_os_found">Jam tangan ditemukan</string>
     <string name="wear_os_pairing">Memasangkan…</string>
-    <string name="wear_os_installing">Memasang Octva di jam tangan Anda…</string>
+    <string name="wear_os_installing">Memasang BitChord di jam tangan Anda…</string>
     <string name="wear_os_installed">Terpasang. Anda dapat mematikan Debugging nirkabel lagi.</string>
     <string name="wear_os_failed">Gagal (%1$s). Periksa kodenya dan coba lagi.</string>
     <string name="wear_os_unsupported">Memasang di jam tangan memerlukan Android 11 atau lebih baru di ponsel ini.</string>
@@ -1722,16 +1722,16 @@
     <string name="connect_pair_decline">Nanti saja</string>
     <string name="connect_playing_on">Diputar di %1$s</string>
     <string name="connect_to_pc">Hubungkan ke PC</string>
-    <string name="connect_subtitle">Putar di Octva desktop lewat Wi-Fi, hotspot, atau USB</string>
+    <string name="connect_subtitle">Putar di BitChord desktop lewat Wi-Fi, hotspot, atau USB</string>
     <string name="connect_off">Nonaktif</string>
     <string name="connect_connected_to">Terhubung ke %1$s</string>
     <string name="connect_paired_count">%1$d tersambung</string>
     <string name="connect_visible">Terlihat oleh PC Anda</string>
-    <string name="connect_visible_subtitle">Memungkinkan Octva di PC pada jaringan ini menemukan ponsel ini. Hanya PC yang Anda sambungkan yang dapat mengontrolnya.</string>
+    <string name="connect_visible_subtitle">Memungkinkan BitChord di PC pada jaringan ini menemukan ponsel ini. Hanya PC yang Anda sambungkan yang dapat mengontrolnya.</string>
     <string name="connect_this_phone">Nama</string>
     <string name="connect_your_pcs">PC Anda</string>
     <string name="connect_no_pcs">Belum ada PC yang tersambung</string>
-    <string name="connect_how_to_pair">Di PC, buka Octva → Devices → Pair a phone, lalu terima kodenya di sini.</string>
+    <string name="connect_how_to_pair">Di PC, buka BitChord → Devices → Pair a phone, lalu terima kodenya di sini.</string>
     <string name="connect_peer_connected">Terhubung</string>
     <string name="connect_peer_playing">Memutar %1$s</string>
     <string name="connect_peer_away">Tidak ada di jaringan ini</string>
@@ -1743,6 +1743,6 @@
     <string name="connect_addon_already">%1$s sudah ada di sini</string>
     <string name="connect_addon_failed">Tidak bisa menambahkan %1$s</string>
     <string name="connect_footer">Berfungsi di jaringan Wi-Fi atau Ethernet yang sama, di hotspot ponsel ini, dan lewat tethering USB. PC yang sudah tersambung akan terhubung kembali sendiri, bahkan setelah dimulai ulang atau berganti alamat IP.</string>
-    <string name="connect_download_pc">Unduh Octva untuk PC</string>
+    <string name="connect_download_pc">Unduh BitChord untuk PC</string>
     <string name="connect_download_pc_subtitle">Aplikasi desktop, gratis di GitHub</string>
 </resources>

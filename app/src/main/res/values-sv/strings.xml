@@ -1281,7 +1281,7 @@
     <string name="song_info_error">En del information kunde inte laddas.</string>
     <string name="song_info_retry">Försök igen</string>
     <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">Octva för Wear OS</string>
+    <string name="wear_os_section">BitChord för Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Dina klockor</string>
     <string name="wear_os_value_none">Ingen klocka</string>
@@ -1291,7 +1291,7 @@
     <string name="wear_os_no_watch">Ingen klocka ansluten</string>
     <string name="wear_os_no_watch_subtitle">Parkoppla en Wear OS-klocka med den här telefonen i dess följeslagarapp först.</string>
     <string name="wear_os_checking">Kontrollerar…</string>
-    <string name="wear_os_not_installed">Octva finns inte på den här klockan</string>
+    <string name="wear_os_not_installed">BitChord finns inte på den här klockan</string>
     <string name="wear_os_up_to_date">Uppdaterad · %1$s</string>
     <string name="wear_os_update_available">Uppdatering tillgänglig</string>
     <string name="wear_os_unknown">Installerad · kunde inte kontrollera versionen</string>
@@ -1308,7 +1308,7 @@
     <string name="wear_os_searching">Letar efter din klocka på Wi-Fi…</string>
     <string name="wear_os_found">Hittade din klocka</string>
     <string name="wear_os_pairing">Parkopplar…</string>
-    <string name="wear_os_installing">Installerar Octva på din klocka…</string>
+    <string name="wear_os_installing">Installerar BitChord på din klocka…</string>
     <string name="wear_os_installed">Installerad. Du kan stänga av Trådlös felsökning igen.</string>
     <string name="wear_os_failed">Det fungerade inte (%1$s). Kontrollera koden och försök igen.</string>
     <string name="wear_os_unsupported">Installation på en klocka kräver Android 11 eller senare på den här telefonen.</string>
@@ -1616,16 +1616,16 @@
     <string name="connect_pair_decline">Inte nu</string>
     <string name="connect_playing_on">Spelas på %1$s</string>
     <string name="connect_to_pc">Anslut till dator</string>
-    <string name="connect_subtitle">Spela på Octva för dator via Wi-Fi, surfzon eller USB</string>
+    <string name="connect_subtitle">Spela på BitChord för dator via Wi-Fi, surfzon eller USB</string>
     <string name="connect_off">Av</string>
     <string name="connect_connected_to">Ansluten till %1$s</string>
     <string name="connect_paired_count">%1$d parkopplade</string>
     <string name="connect_visible">Synlig för din dator</string>
-    <string name="connect_visible_subtitle">Låter Octva på en dator i det här nätverket hitta telefonen. Bara datorer som du parkopplar kan styra den.</string>
+    <string name="connect_visible_subtitle">Låter BitChord på en dator i det här nätverket hitta telefonen. Bara datorer som du parkopplar kan styra den.</string>
     <string name="connect_this_phone">Namn</string>
     <string name="connect_your_pcs">Dina datorer</string>
     <string name="connect_no_pcs">Inga datorer är parkopplade ännu</string>
-    <string name="connect_how_to_pair">Öppna Octva → Devices → Pair a phone på datorn och godkänn sedan koden här.</string>
+    <string name="connect_how_to_pair">Öppna BitChord → Devices → Pair a phone på datorn och godkänn sedan koden här.</string>
     <string name="connect_peer_connected">Ansluten</string>
     <string name="connect_peer_playing">Spelar %1$s</string>
     <string name="connect_peer_away">Inte i det här nätverket</string>
@@ -1637,6 +1637,6 @@
     <string name="connect_addon_already">%1$s finns redan här</string>
     <string name="connect_addon_failed">Det gick inte att lägga till %1$s</string>
     <string name="connect_footer">Fungerar i samma Wi-Fi- eller Ethernet-nätverk, via telefonens surfzon och via USB-internetdelning. En parkopplad dator återansluter själv, även efter omstart eller byte av IP-adress.</string>
-    <string name="connect_download_pc">Ladda ner Octva för dator</string>
+    <string name="connect_download_pc">Ladda ner BitChord för dator</string>
     <string name="connect_download_pc_subtitle">Datorappen, gratis på GitHub</string>
 </resources>

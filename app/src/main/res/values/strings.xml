@@ -1464,7 +1464,7 @@
     <string name="song_info_error">Some information could not be loaded.</string>
     <string name="song_info_retry">Retry</string>
     <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">Octva for Wear OS</string>
+    <string name="wear_os_section">BitChord for Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Your watches</string>
     <string name="wear_os_value_none">No watch</string>
@@ -1474,7 +1474,7 @@
     <string name="wear_os_no_watch">No watch connected</string>
     <string name="wear_os_no_watch_subtitle">Pair a Wear OS watch with this phone in its companion app first.</string>
     <string name="wear_os_checking">Checking…</string>
-    <string name="wear_os_not_installed">Octva isn’t on this watch</string>
+    <string name="wear_os_not_installed">BitChord isn’t on this watch</string>
     <string name="wear_os_up_to_date">Up to date · %1$s</string>
     <string name="wear_os_update_available">Update available</string>
     <string name="wear_os_unknown">Installed · couldn’t check the version</string>
@@ -1491,7 +1491,7 @@
     <string name="wear_os_searching">Looking for your watch on Wi-Fi…</string>
     <string name="wear_os_found">Found your watch</string>
     <string name="wear_os_pairing">Pairing…</string>
-    <string name="wear_os_installing">Installing Octva on your watch…</string>
+    <string name="wear_os_installing">Installing BitChord on your watch…</string>
     <string name="wear_os_installed">Installed. You can turn Wireless debugging off again.</string>
     <string name="wear_os_failed">That didn’t work (%1$s). Check the code and try again.</string>
     <string name="wear_os_unsupported">Installing on a watch needs Android 11 or later on this phone.</string>
@@ -1689,16 +1689,16 @@
     <string name="connect_pair_decline">Not now</string>
     <string name="connect_playing_on">Playing on %1$s</string>
     <string name="connect_to_pc">Connect to PC</string>
-    <string name="connect_subtitle">Play on Octva for desktop over Wi-Fi, hotspot or USB</string>
+    <string name="connect_subtitle">Play on BitChord for desktop over Wi-Fi, hotspot or USB</string>
     <string name="connect_off">Off</string>
     <string name="connect_connected_to">Connected to %1$s</string>
     <string name="connect_paired_count">%1$d paired</string>
     <string name="connect_visible">Visible to your PC</string>
-    <string name="connect_visible_subtitle">Lets Octva on a PC on this network find this phone. Only PCs you pair can control it.</string>
+    <string name="connect_visible_subtitle">Lets BitChord on a PC on this network find this phone. Only PCs you pair can control it.</string>
     <string name="connect_this_phone">Name</string>
     <string name="connect_your_pcs">Your PCs</string>
     <string name="connect_no_pcs">No PCs paired yet</string>
-    <string name="connect_how_to_pair">On your PC, open Octva → Devices → Pair a phone, then accept the code here.</string>
+    <string name="connect_how_to_pair">On your PC, open BitChord → Devices → Pair a phone, then accept the code here.</string>
     <string name="connect_peer_connected">Connected</string>
     <string name="connect_peer_playing">Playing %1$s</string>
     <string name="connect_peer_away">Not on this network</string>
@@ -1710,7 +1710,7 @@
     <string name="connect_addon_already">%1$s is already here</string>
     <string name="connect_addon_failed">Couldn\'t add %1$s</string>
     <string name="connect_footer">Works on the same Wi-Fi or Ethernet network, on this phone\'s hotspot, and over USB tethering. A paired PC reconnects by itself, even after a restart or an IP address change.</string>
-    <string name="connect_download_pc">Download Octva for PC</string>
+    <string name="connect_download_pc">Download BitChord for PC</string>
     <string name="connect_download_pc_subtitle">The desktop app, free on GitHub</string>
     <string name="paid_accounts_header">Streaming accounts</string>
     <string name="paid_accounts_footer">Sign in with your own Tidal, Qobuz, or Deezer subscription to stream Hi-Res and Lossless natively. Connected accounts appear at the top of Source Order.</string>

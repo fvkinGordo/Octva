@@ -1441,7 +1441,7 @@
     <string name="onboarding_sign_in_google">Se connecter avec Google</string>
     <string name="onboarding_skip_sign_in">Passer la connexion</string>
     <string name="onboarding_back">Retour</string>
-    <string name="wear_os_section">Octva pour Wear OS</string>
+    <string name="wear_os_section">BitChord pour Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">Vos montres</string>
     <string name="wear_os_value_none">Aucune montre</string>
@@ -1451,7 +1451,7 @@
     <string name="wear_os_no_watch">Aucune montre connectée</string>
     <string name="wear_os_no_watch_subtitle">Associez d\'abord une montre Wear OS à ce téléphone dans son application compagnon.</string>
     <string name="wear_os_checking">Vérification…</string>
-    <string name="wear_os_not_installed">Octva n\'est pas sur cette montre</string>
+    <string name="wear_os_not_installed">BitChord n\'est pas sur cette montre</string>
     <string name="wear_os_up_to_date">À jour · %1$s</string>
     <string name="wear_os_update_available">Mise à jour disponible</string>
     <string name="wear_os_unknown">Installé · version impossible à vérifier</string>
@@ -1468,7 +1468,7 @@
     <string name="wear_os_searching">Recherche de votre montre sur le Wi-Fi…</string>
     <string name="wear_os_found">Montre trouvée</string>
     <string name="wear_os_pairing">Association…</string>
-    <string name="wear_os_installing">Installation de Octva sur votre montre…</string>
+    <string name="wear_os_installing">Installation de BitChord sur votre montre…</string>
     <string name="wear_os_installed">Installé. Vous pouvez désactiver à nouveau le débogage sans fil.</string>
     <string name="wear_os_failed">Ça n\'a pas fonctionné (%1$s). Vérifiez le code et réessayez.</string>
     <string name="wear_os_unsupported">L\'installation sur une montre nécessite Android 11 ou version ultérieure sur ce téléphone.</string>
@@ -1757,16 +1757,16 @@
     <string name="connect_pair_decline">Pas maintenant</string>
     <string name="connect_playing_on">Lecture sur %1$s</string>
     <string name="connect_to_pc">Se connecter au PC</string>
-    <string name="connect_subtitle">Écoutez sur Octva pour ordinateur via Wi-Fi, point d’accès ou USB</string>
+    <string name="connect_subtitle">Écoutez sur BitChord pour ordinateur via Wi-Fi, point d’accès ou USB</string>
     <string name="connect_off">Désactivé</string>
     <string name="connect_connected_to">Connecté à %1$s</string>
     <string name="connect_paired_count">%1$d associé(s)</string>
     <string name="connect_visible">Visible par votre PC</string>
-    <string name="connect_visible_subtitle">Permet à Octva sur un PC de ce réseau de trouver ce téléphone. Seuls les PC associés peuvent le contrôler.</string>
+    <string name="connect_visible_subtitle">Permet à BitChord sur un PC de ce réseau de trouver ce téléphone. Seuls les PC associés peuvent le contrôler.</string>
     <string name="connect_this_phone">Nom</string>
     <string name="connect_your_pcs">Vos PC</string>
     <string name="connect_no_pcs">Aucun PC associé pour le moment</string>
-    <string name="connect_how_to_pair">Sur votre PC, ouvrez Octva → Devices → Pair a phone, puis acceptez le code ici.</string>
+    <string name="connect_how_to_pair">Sur votre PC, ouvrez BitChord → Devices → Pair a phone, puis acceptez le code ici.</string>
     <string name="connect_peer_connected">Connecté</string>
     <string name="connect_peer_playing">Lecture de %1$s</string>
     <string name="connect_peer_away">Pas sur ce réseau</string>
@@ -1778,6 +1778,6 @@
     <string name="connect_addon_already">%1$s est déjà présente</string>
     <string name="connect_addon_failed">Impossible d’ajouter %1$s</string>
     <string name="connect_footer">Fonctionne sur le même réseau Wi-Fi ou Ethernet, sur le point d’accès de ce téléphone et en partage de connexion USB. Un PC associé se reconnecte tout seul, même après un redémarrage ou un changement d’adresse IP.</string>
-    <string name="connect_download_pc">Télécharger Octva pour PC</string>
+    <string name="connect_download_pc">Télécharger BitChord pour PC</string>
     <string name="connect_download_pc_subtitle">L’app de bureau, gratuite sur GitHub</string>
 </resources>

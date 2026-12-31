@@ -1379,7 +1379,7 @@
     <string name="onboarding_sign_in_google">Accedi con Google</string>
     <string name="onboarding_skip_sign_in">Salta l’accesso</string>
     <string name="onboarding_back">Indietro</string>
-    <string name="wear_os_section">Octva per Wear OS</string>
+    <string name="wear_os_section">BitChord per Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">I tuoi orologi</string>
     <string name="wear_os_value_none">Nessun orologio</string>
@@ -1389,7 +1389,7 @@
     <string name="wear_os_no_watch">Nessun orologio connesso</string>
     <string name="wear_os_no_watch_subtitle">Prima associa un orologio Wear OS a questo telefono nella sua app companion.</string>
     <string name="wear_os_checking">Controllo in corso…</string>
-    <string name="wear_os_not_installed">Octva non è su questo orologio</string>
+    <string name="wear_os_not_installed">BitChord non è su questo orologio</string>
     <string name="wear_os_up_to_date">Aggiornato · %1$s</string>
     <string name="wear_os_update_available">Aggiornamento disponibile</string>
     <string name="wear_os_unknown">Installato · impossibile controllare la versione</string>
@@ -1406,7 +1406,7 @@
     <string name="wear_os_searching">Ricerca del tuo orologio sul Wi-Fi…</string>
     <string name="wear_os_found">Orologio trovato</string>
     <string name="wear_os_pairing">Associazione in corso…</string>
-    <string name="wear_os_installing">Installazione di Octva sul tuo orologio…</string>
+    <string name="wear_os_installing">Installazione di BitChord sul tuo orologio…</string>
     <string name="wear_os_installed">Installato. Puoi disattivare di nuovo il Debug wireless.</string>
     <string name="wear_os_failed">Non ha funzionato (%1$s). Controlla il codice e riprova.</string>
     <string name="wear_os_unsupported">L’installazione su un orologio richiede Android 11 o successivo su questo telefono.</string>
@@ -1695,16 +1695,16 @@
     <string name="connect_pair_decline">Non ora</string>
     <string name="connect_playing_on">In riproduzione su %1$s</string>
     <string name="connect_to_pc">Connetti al PC</string>
-    <string name="connect_subtitle">Riproduci su Octva per desktop tramite Wi-Fi, hotspot o USB</string>
+    <string name="connect_subtitle">Riproduci su BitChord per desktop tramite Wi-Fi, hotspot o USB</string>
     <string name="connect_off">Disattivato</string>
     <string name="connect_connected_to">Connesso a %1$s</string>
     <string name="connect_paired_count">%1$d associati</string>
     <string name="connect_visible">Visibile al tuo PC</string>
-    <string name="connect_visible_subtitle">Consente a Octva su un PC di questa rete di trovare questo telefono. Solo i PC associati possono controllarlo.</string>
+    <string name="connect_visible_subtitle">Consente a BitChord su un PC di questa rete di trovare questo telefono. Solo i PC associati possono controllarlo.</string>
     <string name="connect_this_phone">Nome</string>
     <string name="connect_your_pcs">I tuoi PC</string>
     <string name="connect_no_pcs">Nessun PC associato</string>
-    <string name="connect_how_to_pair">Sul PC apri Octva → Devices → Pair a phone, poi accetta il codice qui.</string>
+    <string name="connect_how_to_pair">Sul PC apri BitChord → Devices → Pair a phone, poi accetta il codice qui.</string>
     <string name="connect_peer_connected">Connesso</string>
     <string name="connect_peer_playing">In riproduzione: %1$s</string>
     <string name="connect_peer_away">Non su questa rete</string>
@@ -1716,6 +1716,6 @@
     <string name="connect_addon_already">%1$s è già presente</string>
     <string name="connect_addon_failed">Impossibile aggiungere %1$s</string>
     <string name="connect_footer">Funziona sulla stessa rete Wi-Fi o Ethernet, sull’hotspot di questo telefono e tramite tethering USB. Un PC associato si riconnette da solo, anche dopo un riavvio o un cambio di indirizzo IP.</string>
-    <string name="connect_download_pc">Scarica Octva per PC</string>
+    <string name="connect_download_pc">Scarica BitChord per PC</string>
     <string name="connect_download_pc_subtitle">L’app desktop, gratis su GitHub</string>
 </resources>

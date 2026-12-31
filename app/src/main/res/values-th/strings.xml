@@ -1423,7 +1423,7 @@
     <string name="onboarding_sign_in_google">ลงชื่อเข้าใช้ด้วย Google</string>
     <string name="onboarding_skip_sign_in">ข้ามการลงชื่อเข้าใช้</string>
     <string name="onboarding_back">กลับ</string>
-    <string name="wear_os_section">Octva สำหรับ Wear OS</string>
+    <string name="wear_os_section">BitChord สำหรับ Wear OS</string>
     <string name="wear_os_page_title">Wear OS</string>
     <string name="wear_os_your_watches">นาฬิกาของคุณ</string>
     <string name="wear_os_value_none">ไม่มีนาฬิกา</string>
@@ -1433,7 +1433,7 @@
     <string name="wear_os_no_watch">ไม่มีนาฬิกาที่เชื่อมต่อ</string>
     <string name="wear_os_no_watch_subtitle">ให้จับคู่นาฬิกา Wear OS กับโทรศัพท์เครื่องนี้ในแอปคู่หูของนาฬิกาก่อน</string>
     <string name="wear_os_checking">กำลังตรวจสอบ…</string>
-    <string name="wear_os_not_installed">Octva ยังไม่ได้ติดตั้งบนนาฬิกาเครื่องนี้</string>
+    <string name="wear_os_not_installed">BitChord ยังไม่ได้ติดตั้งบนนาฬิกาเครื่องนี้</string>
     <string name="wear_os_up_to_date">เป็นเวอร์ชันล่าสุด · %1$s</string>
     <string name="wear_os_update_available">มีอัปเดต</string>
     <string name="wear_os_unknown">ติดตั้งแล้ว · ตรวจสอบเวอร์ชันไม่ได้</string>
@@ -1450,7 +1450,7 @@
     <string name="wear_os_searching">กำลังค้นหานาฬิกาของคุณบน Wi-Fi…</string>
     <string name="wear_os_found">พบนาฬิกาของคุณแล้ว</string>
     <string name="wear_os_pairing">กำลังจับคู่…</string>
-    <string name="wear_os_installing">กำลังติดตั้ง Octva บนนาฬิกาของคุณ…</string>
+    <string name="wear_os_installing">กำลังติดตั้ง BitChord บนนาฬิกาของคุณ…</string>
     <string name="wear_os_installed">ติดตั้งแล้ว คุณปิดการแก้ไขข้อบกพร่องผ่านเครือข่ายไร้สายได้แล้ว</string>
     <string name="wear_os_failed">ไม่สำเร็จ (%1$s) ตรวจสอบรหัสแล้วลองอีกครั้ง</string>
     <string name="wear_os_unsupported">การติดตั้งบนนาฬิกาต้องใช้ Android 11 ขึ้นไปบนโทรศัพท์เครื่องนี้</string>
@@ -1728,16 +1728,16 @@
     <string name="connect_pair_decline">ไว้ก่อน</string>
     <string name="connect_playing_on">กำลังเล่นบน %1$s</string>
     <string name="connect_to_pc">เชื่อมต่อกับ PC</string>
-    <string name="connect_subtitle">เล่นบน Octva บนเดสก์ท็อปผ่าน Wi-Fi ฮอตสปอต หรือ USB</string>
+    <string name="connect_subtitle">เล่นบน BitChord บนเดสก์ท็อปผ่าน Wi-Fi ฮอตสปอต หรือ USB</string>
     <string name="connect_off">ปิด</string>
     <string name="connect_connected_to">เชื่อมต่อกับ %1$s แล้ว</string>
     <string name="connect_paired_count">จับคู่แล้ว %1$d เครื่อง</string>
     <string name="connect_visible">ให้ PC มองเห็น</string>
-    <string name="connect_visible_subtitle">ให้ Octva บน PC ในเครือข่ายนี้ค้นหาโทรศัพท์เครื่องนี้ได้ เฉพาะ PC ที่คุณจับคู่เท่านั้นที่ควบคุมได้</string>
+    <string name="connect_visible_subtitle">ให้ BitChord บน PC ในเครือข่ายนี้ค้นหาโทรศัพท์เครื่องนี้ได้ เฉพาะ PC ที่คุณจับคู่เท่านั้นที่ควบคุมได้</string>
     <string name="connect_this_phone">ชื่อ</string>
     <string name="connect_your_pcs">PC ของคุณ</string>
     <string name="connect_no_pcs">ยังไม่มี PC ที่จับคู่</string>
-    <string name="connect_how_to_pair">บน PC ให้เปิด Octva → Devices → Pair a phone แล้วยอมรับรหัสที่นี่</string>
+    <string name="connect_how_to_pair">บน PC ให้เปิด BitChord → Devices → Pair a phone แล้วยอมรับรหัสที่นี่</string>
     <string name="connect_peer_connected">เชื่อมต่อแล้ว</string>
     <string name="connect_peer_playing">กำลังเล่น %1$s</string>
     <string name="connect_peer_away">ไม่ได้อยู่ในเครือข่ายนี้</string>
@@ -1749,6 +1749,6 @@
     <string name="connect_addon_already">มี %1$s อยู่แล้ว</string>
     <string name="connect_addon_failed">เพิ่ม %1$s ไม่ได้</string>
     <string name="connect_footer">ใช้งานได้บนเครือข่าย Wi-Fi หรือ Ethernet เดียวกัน บนฮอตสปอตของโทรศัพท์เครื่องนี้ และผ่านการแชร์อินเทอร์เน็ตทาง USB PC ที่จับคู่แล้วจะเชื่อมต่อใหม่เอง แม้หลังรีสตาร์ตหรือเปลี่ยนที่อยู่ IP</string>
-    <string name="connect_download_pc">ดาวน์โหลด Octva สำหรับ PC</string>
+    <string name="connect_download_pc">ดาวน์โหลด BitChord สำหรับ PC</string>
     <string name="connect_download_pc_subtitle">แอปเดสก์ท็อป ฟรีบน GitHub</string>
 </resources>
