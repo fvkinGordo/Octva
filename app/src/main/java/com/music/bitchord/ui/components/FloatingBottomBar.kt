@@ -530,6 +530,14 @@ fun FloatingBottomBar(
     val glassTint = glassContentColor()
     val adaptiveTint = if (useGlass) glassTint else null
 
+    var lastNonSearchTabIndex by remember {
+        mutableIntStateOf(if (selectedIndex != searchTabIndex) selectedIndex else 0)
+    }
+    if (selectedIndex != searchTabIndex && selectedIndex in pillTabs.indices) {
+        lastNonSearchTabIndex = selectedIndex
+    }
+    val lastTab = pillTabs.getOrNull(lastNonSearchTabIndex) ?: pillTabs.firstOrNull()
+
     BoxWithConstraints(
         modifier = modifier
             .padding(horizontal = NAV_BAR_GUTTER)
@@ -540,7 +548,7 @@ fun FloatingBottomBar(
         val fullWidthPx = with(density) { fullWidth.toPx() }
         val tabsPillAlpha = (1f - searchProgress * 1.6f).coerceIn(0f, 1f)
 
-        // Left 4-tab pill: slides and shrinks away to the left as the Search circle eats it.
+        // Left 4-tab pill: collapses leftward into the single last-tab circle as Search expands.
         if (tabsPillAlpha > 0.01f) {
             Box(
                 modifier = Modifier
@@ -549,8 +557,7 @@ fun FloatingBottomBar(
                     .onSizeChanged { if (it.height > 0) measuredBarHeightPx = it.height }
                     .graphicsLayer {
                         alpha = tabsPillAlpha
-                        translationX = -fullWidthPx * 0.22f * searchProgress
-                        scaleX = 1f - 0.14f * searchProgress
+                        scaleX = 1f - 0.55f * searchProgress
                         transformOrigin = TransformOrigin(0f, 0.5f)
                     }
                     .then(surfaceModifier())
@@ -632,7 +639,41 @@ fun FloatingBottomBar(
             }
         }
 
-        // Right circular Search button that physically expands leftward into the full search pill.
+        // Left circular last-tab button shown while Search is expanded: tapping it
+        // exits Search and returns straight to the last active tab.
+        if (searchProgress > 0.001f && lastTab != null) {
+            val circleAlpha = ((searchProgress - 0.15f) / 0.85f).coerceIn(0f, 1f)
+            val circleScale = 0.78f + 0.22f * searchProgress.coerceIn(0f, 1f)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .size(barHeight)
+                    .graphicsLayer {
+                        alpha = circleAlpha
+                        scaleX = circleScale
+                        scaleY = circleScale
+                    }
+                    .then(surfaceModifier())
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        enabled = isSearching,
+                    ) {
+                        haptics.play(Haptic.Select)
+                        onDismissSearch()
+                    },
+            ) {
+                Icon(
+                    imageVector = lastTab.icon,
+                    contentDescription = lastTab.label,
+                    tint = adaptiveTint ?: MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(TAB_ICON_SIZE),
+                )
+            }
+        }
+
+        // Right circular Search button that physically expands leftward up to the last-tab circle.
         if (searchTab != null) {
             val searchSelected = selectedIndex == searchTabIndex
             val searchTint by animateColorAsState(
@@ -644,11 +685,16 @@ fun FloatingBottomBar(
                 animationSpec = tween(200),
                 label = "searchCircleTint",
             )
+            val searchMaxWidth = if (lastTab != null) {
+                (fullWidth - barHeight - SPLIT_BAR_SPACING).coerceAtLeast(barHeight)
+            } else {
+                fullWidth
+            }
             MorphingSearchPill(
                 progress = searchProgress,
                 isSearching = isSearching,
                 barHeight = barHeight,
-                maxWidth = fullWidth,
+                maxWidth = searchMaxWidth,
                 searchIcon = searchTab.icon,
                 searchLabel = searchTab.label,
                 searchIconTint = searchTint,

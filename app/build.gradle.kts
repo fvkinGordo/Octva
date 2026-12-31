@@ -572,7 +572,9 @@ abstract class BundleWearApk : DefaultTask() {
     }
 }
 
-if (providers.gradleProperty("bitchord.bundleWear").orNull != "false" && findProject(":wearos") != null) {
+val bundleWear = (providers.gradleProperty("octva.bundleWear").orNull
+    ?: providers.gradleProperty("bitchord.bundleWear").orNull) != "false"
+if (bundleWear && findProject(":wearos") != null) {
     androidComponents.onVariants { variant ->
         val flavor = variant.productFlavors.firstOrNull { it.first == "env" }?.second ?: return@onVariants
         val type = variant.buildType ?: return@onVariants
