@@ -2,6 +2,7 @@ package com.music.bitchord.ui.replay
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -348,10 +349,17 @@ private fun Stage(
 
             StoryChrome(
                 label = summary.localizedLabel(LocalContext.current),
+                onClose = onClose,
+            )
+
+            StoryDashIndicator(
                 count = pages.size,
                 current = current,
-                progress = progress.value,
-                onClose = onClose,
+                progress = { progress.value },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp, start = 76.dp, end = 76.dp)
+                    .height(44.dp),
             )
         }
     }
@@ -368,9 +376,6 @@ private fun Stage(
 @Composable
 private fun StoryChrome(
     label: String,
-    count: Int,
-    current: Int,
-    progress: Float,
     onClose: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -386,20 +391,7 @@ private fun StoryChrome(
                     .padding(4.dp),
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(count) { index ->
-                Segment(
-                    fraction = when {
-                        index < current -> 1f
-                        index > current -> 0f
-                        else -> progress
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 // "Replay'26" for a year, which is the shape everyone knows this
@@ -429,6 +421,61 @@ private fun StoryChrome(
                 fontWeight = FontWeight.W700,
                 color = Color.White.copy(alpha = 0.9f),
             )
+        }
+    }
+}
+
+/**
+ * Compact centered dash indicators anchored at the bottom of story screens
+ * (aligned vertically with the Share button) instead of full-width top bars.
+ */
+@Composable
+internal fun StoryDashIndicator(
+    count: Int,
+    current: Int,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { index ->
+            val active = index == current
+            val dashWidth by animateDpAsState(
+                targetValue = if (active) 20.dp else 8.dp,
+                animationSpec = tween(220),
+                label = "storyDashWidth",
+            )
+            Box(
+                modifier = Modifier
+                    .width(dashWidth)
+                    .height(3.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.28f)),
+            ) {
+                when {
+                    index < current -> {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.White.copy(alpha = 0.85f)),
+                        )
+                    }
+                    active -> {
+                        val filled = progress().coerceIn(0f, 1f)
+                        if (filled > 0f) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(filled)
+                                    .fillMaxHeight()
+                                    .background(Color.White),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

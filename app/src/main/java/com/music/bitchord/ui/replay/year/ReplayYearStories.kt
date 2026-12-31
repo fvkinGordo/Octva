@@ -78,8 +78,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.replay.BACK_ZONE
-import com.music.bitchord.ui.replay.Segment
-import com.music.bitchord.ui.replay.StoryFrame
+import com.music.bitchord.ui.replay.StoryDashIndicator
 import com.music.bitchord.ui.replay.rotated
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -292,6 +291,15 @@ fun ReplayYearStories(
             )
 
             if (ready) {
+                StoryDashIndicator(
+                    count = slides.size,
+                    current = index,
+                    progress = { progress },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp, start = 76.dp, end = 76.dp)
+                        .height(44.dp),
+                )
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -419,18 +427,7 @@ private fun YearChrome(
                 modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClose).padding(4.dp),
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = controls) {
-            repeat(count) { i ->
-                // Only the current segment reads the clock, so only it redraws per frame.
-                if (i == current) {
-                    Segment(fraction = progress(), modifier = Modifier.weight(1f))
-                } else {
-                    Segment(fraction = if (i < current) 1f else 0f, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Replay ${year % 100}",
