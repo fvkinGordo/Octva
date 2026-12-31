@@ -811,8 +811,8 @@ private fun HomeTitle(
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
 
-/** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+/** Octva ic_logo's viewport, 100 x 100. */
+private const val LOGO_ASPECT = 1f
 
 /** The Santa cap's brim against the wordmark's width: about as long as its top stroke. */
 private const val CAP_BRIM_TO_LOGO = 0.66f

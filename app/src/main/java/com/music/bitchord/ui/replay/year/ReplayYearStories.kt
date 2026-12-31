@@ -423,12 +423,12 @@ private fun YearChrome(
                 painter = painterResource(R.drawable.ic_logo),
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(width = 30.dp, height = 20.dp),
+                modifier = Modifier.size(26.dp),
             )
             Spacer(Modifier.width(9.dp))
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = "BitChord",
+                    text = "Octva",
                     fontSize = 15.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.W700,

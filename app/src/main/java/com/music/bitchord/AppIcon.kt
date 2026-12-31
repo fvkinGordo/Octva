@@ -5,44 +5,69 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /**
- * The home-screen icon choices. Each is an `<activity-alias>` in the manifest
- * carrying the launcher intent filter; exactly one is enabled at a time.
+ * Octva home-screen icon choices. Each entry maps to an `<activity-alias>` in
+ * `AndroidManifest.xml`; exactly one is enabled at a time.
  *
- * The glass icons are adaptive icons whose foreground already holds the finished
- * icon in its own shape (Apple squircle, Samsung squircle or Pixel circle), so
- * [previewRes] — that foreground — shows the variant as designed rather than
- * through the device's launcher mask. The first two keep yesterday's alias
- * names so a choice made before the update stays enabled.
+ * Every styled icon ships in Samsung (One UI squircle), Pixel (circle), and
+ * iOS (rounded square) shapes inside the central 72/108dp adaptive safe zone.
+ * Blueprint variants are restricted to developer (`dev` / debug) builds.
  */
-enum class AppIcon(val alias: String, val iconRes: Int, val labelRes: Int, val previewRes: Int? = null) {
-    Default("LauncherDefault", R.mipmap.ic_launcher, R.string.app_icon_default),
-    Monochrome("LauncherMonochrome", R.mipmap.ic_monochrome, R.string.app_icon_monochrome),
-    LiquidGlass("LauncherGlassLight", R.mipmap.ic_liquid_glass, R.string.app_icon_liquid_glass, R.mipmap.ic_liquid_glass_foreground),
-    LiquidGlassDark("LauncherGlassDark", R.mipmap.ic_liquid_glass_dark, R.string.app_icon_liquid_glass_dark, R.mipmap.ic_liquid_glass_dark_foreground),
-    LiquidGlassClear("LauncherGlassClear", R.mipmap.ic_liquid_glass_clear, R.string.app_icon_liquid_glass_clear, R.mipmap.ic_liquid_glass_clear_foreground),
-    LiquidGlassClearDark("LauncherGlassClearDark", R.mipmap.ic_liquid_glass_clear_dark, R.string.app_icon_liquid_glass_clear_dark, R.mipmap.ic_liquid_glass_clear_dark_foreground),
-    SamsungGlass("LauncherSamsungGlass", R.mipmap.ic_samsung_glass, R.string.app_icon_samsung_glass, R.mipmap.ic_samsung_glass_foreground),
-    SamsungGlassDark("LauncherSamsungGlassDark", R.mipmap.ic_samsung_glass_dark, R.string.app_icon_samsung_glass_dark, R.mipmap.ic_samsung_glass_dark_foreground),
-    SamsungGlassClear("LauncherSamsungGlassClear", R.mipmap.ic_samsung_glass_clear, R.string.app_icon_samsung_glass_clear, R.mipmap.ic_samsung_glass_clear_foreground),
-    SamsungGlassClearDark("LauncherSamsungGlassClearDark", R.mipmap.ic_samsung_glass_clear_dark, R.string.app_icon_samsung_glass_clear_dark, R.mipmap.ic_samsung_glass_clear_dark_foreground),
-    PixelGlass("LauncherPixelGlass", R.mipmap.ic_pixel_glass, R.string.app_icon_pixel_glass, R.mipmap.ic_pixel_glass_foreground),
-    PixelGlassDark("LauncherPixelGlassDark", R.mipmap.ic_pixel_glass_dark, R.string.app_icon_pixel_glass_dark, R.mipmap.ic_pixel_glass_dark_foreground),
-    PixelGlassClear("LauncherPixelGlassClear", R.mipmap.ic_pixel_glass_clear, R.string.app_icon_pixel_glass_clear, R.mipmap.ic_pixel_glass_clear_foreground),
-    PixelGlassClearDark("LauncherPixelGlassClearDark", R.mipmap.ic_pixel_glass_clear_dark, R.string.app_icon_pixel_glass_clear_dark, R.mipmap.ic_pixel_glass_clear_dark_foreground),
-    NeonSilver("LauncherNeonSilver", R.mipmap.ic_neon_silver, R.string.app_icon_neon_silver, R.mipmap.ic_neon_silver_foreground),
-    NeonCyan("LauncherNeonCyan", R.mipmap.ic_neon_cyan, R.string.app_icon_neon_cyan, R.mipmap.ic_neon_cyan_foreground),
-    NeonViolet("LauncherNeonViolet", R.mipmap.ic_neon_violet, R.string.app_icon_neon_violet, R.mipmap.ic_neon_violet_foreground),
-    SamsungNeonSilver("LauncherSamsungNeonSilver", R.mipmap.ic_samsung_neon_silver, R.string.app_icon_samsung_neon_silver, R.mipmap.ic_samsung_neon_silver_foreground),
-    SamsungNeonCyan("LauncherSamsungNeonCyan", R.mipmap.ic_samsung_neon_cyan, R.string.app_icon_samsung_neon_cyan, R.mipmap.ic_samsung_neon_cyan_foreground),
-    SamsungNeonViolet("LauncherSamsungNeonViolet", R.mipmap.ic_samsung_neon_violet, R.string.app_icon_samsung_neon_violet, R.mipmap.ic_samsung_neon_violet_foreground),
-    PixelNeonSilver("LauncherPixelNeonSilver", R.mipmap.ic_pixel_neon_silver, R.string.app_icon_pixel_neon_silver, R.mipmap.ic_pixel_neon_silver_foreground),
-    PixelNeonCyan("LauncherPixelNeonCyan", R.mipmap.ic_pixel_neon_cyan, R.string.app_icon_pixel_neon_cyan, R.mipmap.ic_pixel_neon_cyan_foreground),
-    PixelNeonViolet("LauncherPixelNeonViolet", R.mipmap.ic_pixel_neon_violet, R.string.app_icon_pixel_neon_violet, R.mipmap.ic_pixel_neon_violet_foreground);
+enum class AppIcon(
+    val alias: String,
+    val iconRes: Int,
+    val labelRes: Int,
+    val previewRes: Int? = null,
+    val devOnly: Boolean = false,
+) {
+    Default("LauncherDefault", R.mipmap.ic_launcher, R.string.octva_icon_octva_dark),
+    MonoLight("LauncherOctvaMonoLight", R.mipmap.ic_octva_mono_light, R.string.octva_icon_octva_light),
+
+    // Samsung (One UI squircle)
+    SamsungMonoDark("LauncherOctvaSamsungMonoDark", R.mipmap.ic_octva_samsung_mono_dark, R.string.octva_icon_samsung_dark, R.mipmap.ic_octva_samsung_mono_dark_fg),
+    SamsungMonoLight("LauncherOctvaSamsungMonoLight", R.mipmap.ic_octva_samsung_mono_light, R.string.octva_icon_samsung_light, R.mipmap.ic_octva_samsung_mono_light_fg),
+    SamsungIndigo("LauncherOctvaSamsungIndigo", R.mipmap.ic_octva_samsung_indigo, R.string.octva_icon_samsung_indigo, R.mipmap.ic_octva_samsung_indigo_fg),
+    SamsungGlassLight("LauncherOctvaSamsungGlassLight", R.mipmap.ic_octva_samsung_glass_light, R.string.octva_icon_samsung_glass_light, R.mipmap.ic_octva_samsung_glass_light_fg),
+    SamsungGlassDark("LauncherOctvaSamsungGlassDark", R.mipmap.ic_octva_samsung_glass_dark, R.string.octva_icon_samsung_glass_dark, R.mipmap.ic_octva_samsung_glass_dark_fg),
+    SamsungPixelArt("LauncherOctvaSamsungPixelArt", R.mipmap.ic_octva_samsung_pixel_art, R.string.octva_icon_samsung_8bit, R.mipmap.ic_octva_samsung_pixel_art_fg),
+    SamsungTerminal("LauncherOctvaSamsungTerminal", R.mipmap.ic_octva_samsung_terminal, R.string.octva_icon_samsung_terminal, R.mipmap.ic_octva_samsung_terminal_fg),
+    SamsungCd("LauncherOctvaSamsungCd", R.mipmap.ic_octva_samsung_cd, R.string.octva_icon_samsung_cd, R.mipmap.ic_octva_samsung_cd_fg),
+    SamsungCassette("LauncherOctvaSamsungCassette", R.mipmap.ic_octva_samsung_cassette, R.string.octva_icon_samsung_cassette, R.mipmap.ic_octva_samsung_cassette_fg),
+    SamsungBlueprint("LauncherOctvaSamsungBlueprint", R.mipmap.ic_octva_samsung_blueprint, R.string.octva_icon_samsung_blueprint, R.mipmap.ic_octva_samsung_blueprint_fg, devOnly = true),
+
+    // Pixel (Circle)
+    PixelMonoDark("LauncherOctvaPixelMonoDark", R.mipmap.ic_octva_pixel_mono_dark, R.string.octva_icon_pixel_dark, R.mipmap.ic_octva_pixel_mono_dark_fg),
+    PixelMonoLight("LauncherOctvaPixelMonoLight", R.mipmap.ic_octva_pixel_mono_light, R.string.octva_icon_pixel_light, R.mipmap.ic_octva_pixel_mono_light_fg),
+    PixelIndigo("LauncherOctvaPixelIndigo", R.mipmap.ic_octva_pixel_indigo, R.string.octva_icon_pixel_indigo, R.mipmap.ic_octva_pixel_indigo_fg),
+    PixelGlassLight("LauncherOctvaPixelGlassLight", R.mipmap.ic_octva_pixel_glass_light, R.string.octva_icon_pixel_glass_light, R.mipmap.ic_octva_pixel_glass_light_fg),
+    PixelGlassDark("LauncherOctvaPixelGlassDark", R.mipmap.ic_octva_pixel_glass_dark, R.string.octva_icon_pixel_glass_dark, R.mipmap.ic_octva_pixel_glass_dark_fg),
+    PixelPixelArt("LauncherOctvaPixelPixelArt", R.mipmap.ic_octva_pixel_pixel_art, R.string.octva_icon_pixel_8bit, R.mipmap.ic_octva_pixel_pixel_art_fg),
+    PixelTerminal("LauncherOctvaPixelTerminal", R.mipmap.ic_octva_pixel_terminal, R.string.octva_icon_pixel_terminal, R.mipmap.ic_octva_pixel_terminal_fg),
+    PixelCd("LauncherOctvaPixelCd", R.mipmap.ic_octva_pixel_cd, R.string.octva_icon_pixel_cd, R.mipmap.ic_octva_pixel_cd_fg),
+    PixelCassette("LauncherOctvaPixelCassette", R.mipmap.ic_octva_pixel_cassette, R.string.octva_icon_pixel_cassette, R.mipmap.ic_octva_pixel_cassette_fg),
+    PixelBlueprint("LauncherOctvaPixelBlueprint", R.mipmap.ic_octva_pixel_blueprint, R.string.octva_icon_pixel_blueprint, R.mipmap.ic_octva_pixel_blueprint_fg, devOnly = true),
+
+    // iOS (Rounded square)
+    IosMonoDark("LauncherOctvaIosMonoDark", R.mipmap.ic_octva_ios_mono_dark, R.string.octva_icon_ios_dark, R.mipmap.ic_octva_ios_mono_dark_fg),
+    IosMonoLight("LauncherOctvaIosMonoLight", R.mipmap.ic_octva_ios_mono_light, R.string.octva_icon_ios_light, R.mipmap.ic_octva_ios_mono_light_fg),
+    IosIndigo("LauncherOctvaIosIndigo", R.mipmap.ic_octva_ios_indigo, R.string.octva_icon_ios_indigo, R.mipmap.ic_octva_ios_indigo_fg),
+    IosGlassLight("LauncherOctvaIosGlassLight", R.mipmap.ic_octva_ios_glass_light, R.string.octva_icon_ios_glass_light, R.mipmap.ic_octva_ios_glass_light_fg),
+    IosGlassDark("LauncherOctvaIosGlassDark", R.mipmap.ic_octva_ios_glass_dark, R.string.octva_icon_ios_glass_dark, R.mipmap.ic_octva_ios_glass_dark_fg),
+    IosPixelArt("LauncherOctvaIosPixelArt", R.mipmap.ic_octva_ios_pixel_art, R.string.octva_icon_ios_8bit, R.mipmap.ic_octva_ios_pixel_art_fg),
+    IosTerminal("LauncherOctvaIosTerminal", R.mipmap.ic_octva_ios_terminal, R.string.octva_icon_ios_terminal, R.mipmap.ic_octva_ios_terminal_fg),
+    IosCd("LauncherOctvaIosCd", R.mipmap.ic_octva_ios_cd, R.string.octva_icon_ios_cd, R.mipmap.ic_octva_ios_cd_fg),
+    IosCassette("LauncherOctvaIosCassette", R.mipmap.ic_octva_ios_cassette, R.string.octva_icon_ios_cassette, R.mipmap.ic_octva_ios_cassette_fg),
+    IosBlueprint("LauncherOctvaIosBlueprint", R.mipmap.ic_octva_ios_blueprint, R.string.octva_icon_ios_blueprint, R.mipmap.ic_octva_ios_blueprint_fg, devOnly = true),
+    ;
 
     private fun component(context: Context) =
         ComponentName(context.packageName, "com.music.bitchord.$alias")
 
     companion object {
+        fun available(): List<AppIcon> {
+            val isDev = BuildConfig.DEBUG || BuildConfig.FLAVOR == "dev"
+            return entries.filter { !it.devOnly || isDev }
+        }
+
         fun current(context: Context): AppIcon {
             val pm = context.packageManager
             return entries.firstOrNull {
