@@ -583,6 +583,42 @@ class CrossfadeController(
      */
     fun isTransitioning(): Boolean = phase != Phase.IDLE
 
+    private var lastInVolume = -1f
+    private var lastInVolumeAtMs = 0L
+    private var lastOutVolume = -1f
+    private var lastOutVolumeAtMs = 0L
+
+    /**
+     * Writes [target] to [player]'s AudioTrack only when the change is meaningful
+     * and the HAL's hardware volume ramp (~40-50ms on Samsung/Qualcomm AudioMixer)
+     * has finished. Calling `setVolume` every 20ms aborts the in-flight ramp and
+     * produces audible crackling/zipper pops during crossfades.
+     */
+    private fun applyBlendVolume(player: ExoPlayer, target: Float, incoming: Boolean) {
+        val clamped = target.coerceIn(0f, 1f)
+        val now = SystemClock.elapsedRealtime()
+        val prev = if (incoming) lastInVolume else lastOutVolume
+        val prevAt = if (incoming) lastInVolumeAtMs else lastOutVolumeAtMs
+        if (prev >= 0f && abs(clamped - prev) < VOLUME_EPSILON) return
+        val isBoundary = (clamped == 0f || clamped == 1f) && prev != clamped
+        if (!isBoundary && prev >= 0f && now - prevAt < VOLUME_RAMP_INTERVAL_MS) return
+        player.volume = clamped
+        if (incoming) {
+            lastInVolume = clamped
+            lastInVolumeAtMs = now
+        } else {
+            lastOutVolume = clamped
+            lastOutVolumeAtMs = now
+        }
+    }
+
+    private fun resetBlendVolumeThrottle() {
+        lastInVolume = -1f
+        lastInVolumeAtMs = 0L
+        lastOutVolume = -1f
+        lastOutVolumeAtMs = 0L
+    }
+
     /** Applies the listener's speed without exposing AudioTrack's parameter-change click. */
     fun applyPlaybackSpeed(speed: Float) {
         if (isTransitioning()) return
@@ -1913,14 +1949,16 @@ class CrossfadeController(
         val outgoingLead = tracks.outgoingLeadMs() / span.toFloat()
         val outgoingAt = (progress + outgoingLead).coerceIn(0f, 1f)
 
-        player.volume = lanes.gain(false, progress)
+        val targetInVol = lanes.gain(false, progress)
         // The fader carries the repeats too, so an echo out leaves it up and
         // fades the dry signal in the chain instead — see [rideLanes].
-        out.volume = when {
+        val targetOutVol = when {
             ranOn(out) -> 0f
             lanes.echo -> 1f
             else -> lanes.gain(true, progress)
         }
+        applyBlendVolume(player, targetInVol, incoming = true)
+        applyBlendVolume(out, targetOutVol, incoming = false)
         onBlendHeadroom(headroomFor(lanes.gain(false, outgoingAt), outgoingLevel(heard + outgoingLead, wallSpan)))
         if (lanes.phaseLock) holdPhase(out, player, progress)
 
@@ -2629,6 +2667,7 @@ class CrossfadeController(
         rampSteps = 0
         outgoingAnalysis = TrackAnalysis()
         incomingAnalysis = TrackAnalysis()
+        resetBlendVolumeThrottle()
         phase = Phase.IDLE
         if (wasTransitioning) onSettled()
     }
@@ -3195,21 +3234,24 @@ class CrossfadeController(
         /** Phase readings per decision; the median of these is what gets corrected. */
         const val LOCK_SAMPLES = 5
 
-        /** Under this the two beats are together as far as anyone can hear. */
-        const val LOCK_DEADBAND_SECONDS = 0.008
+        /** Under this the two beats are together as far as anyone can hear (above Android's ~15ms clock jitter). */
+        const val LOCK_DEADBAND_SECONDS = 0.025
 
         /** After a nudge: long enough for the audio already buffered to play out at the new speed. */
-        const val LOCK_SETTLE_MS = 400L
+        const val LOCK_SETTLE_MS = 900L
 
         /** After a reading in phase, how long before looking again. */
-        const val LOCK_IN_PHASE_MS = 500L
+        const val LOCK_IN_PHASE_MS = 650L
 
         /**
-         * How far a nudge moves the incoming speed. Inside the stretch the policy
-         * already calls transparent, and over a pulse this short nobody hears
-         * the tempo move — just the beats pulling together.
+         * How far a nudge moves the incoming speed. Kept gentle so AudioTrack
+         * PlaybackParams updates on float output don't click or crackle.
          */
-        const val NUDGE = 0.03f
+        const val NUDGE = 0.015f
+
+        /** Minimum interval between AudioTrack.setVolume calls during a blend so AudioMixer ramps finish cleanly. */
+        const val VOLUME_RAMP_INTERVAL_MS = 50L
+        const val VOLUME_EPSILON = 0.004f
 
         /** Longest single nudge; anything left over is corrected on the next reading. */
         const val MAX_NUDGE_MS = 1_500L
