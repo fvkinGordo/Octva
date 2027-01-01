@@ -75,7 +75,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -242,6 +246,17 @@ private fun ColumnScope.NamePage(
     // With the keyboard up there is room for the title or the logo, not both;
     // the title is the one that says where you are.
     val keyboardUp = WindowInsets.isImeVisible
+    val y2kWordmarkFont = remember { FontFamily(Font(R.font.sf_pro_display_heavy)) }
+    val y2kChromeBrush = remember {
+        Brush.verticalGradient(
+            0f to Color.White,
+            0.55f to Color(0xFFE6EEFF),
+            1f to Color(0xFFBAC8E8),
+        )
+    }
+
+    Spacer(Modifier.weight(if (keyboardUp) 0.35f else 0.9f))
+
     AnimatedVisibility(
         visible = !keyboardUp,
         enter = fadeIn() + expandVertically(),
@@ -251,27 +266,32 @@ private fun ColumnScope.NamePage(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Spacer(Modifier.height(36.dp))
             Image(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier.size(76.dp),
+                modifier = Modifier.size(124.dp),
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
-                text = "Octva",
+                text = "OCTVA",
                 style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 36.sp,
-                    lineHeight = 38.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-1.0).sp,
+                    fontFamily = y2kWordmarkFont,
+                    fontSize = 44.sp,
+                    lineHeight = 46.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 4.5.sp,
+                    brush = y2kChromeBrush,
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.28f),
+                        offset = Offset(0f, 4f),
+                        blurRadius = 14f,
+                    ),
                 ),
-                color = Color.White,
+                maxLines = 1,
+                modifier = Modifier.graphicsLayer { scaleX = 1.16f },
             )
         }
     }
-    Spacer(Modifier.height(24.dp))
-    Title(stringResource(R.string.onboarding_title))
 
     Spacer(Modifier.weight(1f))
 
