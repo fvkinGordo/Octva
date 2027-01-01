@@ -247,28 +247,27 @@ private fun ColumnScope.NamePage(
         enter = fadeIn() + expandVertically(),
         exit = fadeOut() + shrinkVertically(),
     ) {
-        Column {
-            Spacer(Modifier.height(44.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Image(
-                    painter = painterResource(Res.drawable.ic_logo),
-                    contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(56.dp),
-                )
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 38.sp,
-                        lineHeight = 40.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-1.2).sp,
-                    ),
-                    color = Color.White,
-                )
-            }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Spacer(Modifier.height(36.dp))
+            Image(
+                painter = painterResource(Res.drawable.ic_logo),
+                contentDescription = stringResource(R.string.app_name),
+                modifier = Modifier.size(76.dp),
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Octva",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 36.sp,
+                    lineHeight = 38.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-1.0).sp,
+                ),
+                color = Color.White,
+            )
         }
     }
     Spacer(Modifier.height(24.dp))
