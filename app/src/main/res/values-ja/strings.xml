@@ -1832,4 +1832,21 @@
     <string name="paid_require_lossless_output">Require lossless audio output</string>
     <string name="paid_on">On</string>
     <string name="paid_off">Off</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_info_title">Before you start</string>
+    <string name="onboarding_info_subtitle">A quick overview of how Octva works.</string>
+    <string name="onboarding_info_audio_title">Hi-Res, Lossless &amp; local audio</string>
+    <string name="onboarding_info_audio_body">Stream from YouTube Music, play your local files, or optionally add Tidal, Qobuz or Deezer later in Settings — nothing extra required.</string>
+    <string name="onboarding_info_privacy_title">Private by default</string>
+    <string name="onboarding_info_privacy_body">No ads and no telemetry. Your accounts, listening stats and backups stay under your control.</string>
+    <string name="onboarding_info_custom_title">Make it yours</string>
+    <string name="onboarding_info_custom_body">Switch between Liquid Glass and Frosted Glass, pick from 30+ app icons, and customize your navigation bar in Settings.</string>
+    <string name="onboarding_google_benefit_library_title">Your library &amp; playlists</string>
+    <string name="onboarding_google_benefit_library_body">Access your saved albums, playlists and liked songs right away.</string>
+    <string name="onboarding_google_benefit_recs_title">Real recommendations &amp; mixes</string>
+    <string name="onboarding_google_benefit_recs_body">Home, Explore and Radio adapt to what you actually listen to.</string>
+    <string name="onboarding_google_benefit_replay_title">Synced history &amp; Replay</string>
+    <string name="onboarding_google_benefit_replay_body">Your listening history stays synced and powers your personal Replay.</string>
+    <string name="onboarding_google_benefit_backup_title">Google Drive backup</string>
+    <string name="onboarding_google_benefit_backup_body">Back up your settings, pinned items and listening stats across devices.</string>
 </resources>
