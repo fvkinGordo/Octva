@@ -6517,23 +6517,25 @@ class PlaybackService : MediaLibraryService() {
                     putBoolean(EXTRA_QUALITY_UPGRADED, true)
                 })
                 .build()
-            player.replaceMediaItem(
-                player.currentMediaItemIndex,
-                now.item.buildUpon()
-                    .setUri(upgradedUri)
-                    .setMediaMetadata(upgradedMetadata)
-                    .withResolvedStreamType(stream.url)
-                    .build(),
-            )
+            val upgradedItem = now.item.buildUpon()
+                .setUri(upgradedUri)
+                .setMediaMetadata(upgradedMetadata)
+                .withResolvedStreamType(stream.url)
+                .build()
             val upgradedSourceName = stream.sourceConfigId?.let { SourceRegistry.config(it)?.displayName }
                 ?: "Upgrade"
-            NerdStats.onSourceStream(mediaId, stream.format, upgradedSourceName)
-            NerdStats.recordSource(mediaId, upgradedSourceName)
-            player.seekTo(player.currentMediaItemIndex, now.position)
-            player.prepare()
+            val landedAt = performSeamlessQualitySwap(
+                player = player,
+                mediaId = mediaId,
+                previousItem = now.item,
+                upgradedItem = upgradedItem,
+                fallbackPosition = now.position,
+                upgradedSourceName = upgradedSourceName,
+                upgradedFormat = stream.format,
+            )
             QualityUpgrade.unshelve(mediaId)
-            TrackLog.d("BitChord", "upgraded to ${stream.format.summary} at ${now.position}ms ($upgradedSourceName)")
-            watchUpgrade(mediaId, now.uri, now.position, now.duration, previousFormat)
+            TrackLog.d("BitChord", "upgraded to ${stream.format.summary} at ${landedAt}ms ($upgradedSourceName)")
+            watchUpgrade(mediaId, now.uri, landedAt, now.duration, previousFormat)
             if (QualityUpgrade.continueAfterLossySwap(mediaId)) {
                 // The immediate JioSaavn improvement stays audible while a
                 // slower lossless source is checked against its higher-quality
@@ -6892,6 +6894,158 @@ class PlaybackService : MediaLibraryService() {
      * which the drift alone can eat. Held for seconds and then released with the
      * player.
      */
+    /**
+     * Swaps [player]'s current item from [previousItem] to [upgradedItem]
+     * without an audible silence gap.
+     *
+     * A lightweight temporary bridge player plays the already-cached
+     * [previousItem] across a short ~75ms crossfade so [player] can perform
+     * `replaceMediaItem + prepare` silently at volume 0 (with zero cache-lock
+     * contention against the newly released upgraded cache key), then smoothly
+     * crossfades ~120ms back into [player] once the upgraded stream is ready.
+     * Falls back transparently to a direct swap if paused or if the bridge
+     * cannot synchronize quickly, and always restores [player]'s volume.
+     */
+    private suspend fun performSeamlessQualitySwap(
+        player: ExoPlayer,
+        mediaId: String,
+        previousItem: MediaItem,
+        upgradedItem: MediaItem,
+        fallbackPosition: Long,
+        upgradedSourceName: String,
+        upgradedFormat: StreamFormat,
+    ): Long {
+        fun applyDirectSwap(pos: Long): Long {
+            player.replaceMediaItem(player.currentMediaItemIndex, upgradedItem)
+            NerdStats.onSourceStream(mediaId, upgradedFormat, upgradedSourceName)
+            NerdStats.recordSource(mediaId, upgradedSourceName)
+            player.seekTo(player.currentMediaItemIndex, pos)
+            player.prepare()
+            return pos
+        }
+
+        if (!player.isPlaying) {
+            return applyDirectSwap(fallbackPosition)
+        }
+
+        val targetVolume = player.volume.coerceIn(0.05f, 1f)
+        var bridge: ExoPlayer? = null
+        var swapped = false
+        var landedPosition = fallbackPosition
+        try {
+            bridge = buildUpgradeBridgePlayer().apply {
+                setMediaItem(previousItem)
+                seekTo((player.currentPosition + 40L).coerceAtLeast(0L))
+                playWhenReady = true
+                prepare()
+            }
+            var waited = 0L
+            while (waited < 300L &&
+                bridge.playbackState != Player.STATE_READY &&
+                bridge.playerError == null &&
+                player.isPlaying &&
+                player.currentMediaItem?.mediaId == mediaId
+            ) {
+                delay(15L)
+                waited += 15L
+            }
+            if (bridge.playbackState != Player.STATE_READY ||
+                !player.isPlaying ||
+                player.currentMediaItem?.mediaId != mediaId
+            ) {
+                return applyDirectSwap(player.currentPosition.coerceAtLeast(0L))
+            }
+
+            // Align bridge closely to the live player before taking over audio.
+            val livePos = player.currentPosition.coerceAtLeast(0L)
+            if (kotlin.math.abs(bridge.currentPosition - livePos) > 35L) {
+                bridge.seekTo(livePos)
+                delay(20L)
+            }
+
+            // Crossfade 1 (~75ms): main player -> bridge (same cached audio, zero seam).
+            val fadeInSteps = 3
+            for (step in 1..fadeInSteps) {
+                if (!player.isPlaying || player.currentMediaItem?.mediaId != mediaId) break
+                val f = step / fadeInSteps.toFloat()
+                player.volume = targetVolume * (1f - f)
+                bridge.volume = targetVolume * f
+                delay(25L)
+            }
+            player.volume = 0f
+            bridge.volume = targetVolume
+
+            // Perform the heavy codec/source rebuild on the muted main player.
+            val bridgePos = bridge.currentPosition.coerceAtLeast(0L)
+            landedPosition = applyDirectSwap(bridgePos)
+            swapped = true
+
+            // Wait for the upgraded lossless/Hi-Res stream to decode its first frames.
+            var readyWait = 0L
+            while (readyWait < 1500L &&
+                player.playbackState != Player.STATE_READY &&
+                player.playerError == null &&
+                player.playWhenReady &&
+                player.currentMediaItem?.mediaId == mediaId
+            ) {
+                delay(20L)
+                readyWait += 20L
+            }
+
+            if (player.playbackState == Player.STATE_READY &&
+                player.playWhenReady &&
+                player.currentMediaItem?.mediaId == mediaId
+            ) {
+                val targetPos = bridge.currentPosition.coerceAtLeast(0L)
+                if (kotlin.math.abs(player.currentPosition - targetPos) > 40L) {
+                    player.seekTo(player.currentMediaItemIndex, targetPos)
+                    delay(30L)
+                }
+                landedPosition = targetPos
+                // Crossfade 2 (~120ms): bridge -> main player (upgraded Lossless/Hi-Res).
+                val fadeOutSteps = 4
+                for (step in 1..fadeOutSteps) {
+                    if (!player.playWhenReady || player.currentMediaItem?.mediaId != mediaId) break
+                    val f = step / fadeOutSteps.toFloat()
+                    bridge.volume = targetVolume * (1f - f)
+                    player.volume = targetVolume * f
+                    delay(30L)
+                }
+                TrackLog.d("BitChord", "seamless quality bridge completed for $mediaId at ${landedPosition}ms")
+            }
+            return landedPosition
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            TrackLog.w("BitChord", "seamless quality bridge fallback for $mediaId: ${e.message}")
+            return if (swapped) landedPosition else applyDirectSwap(player.currentPosition.coerceAtLeast(0L))
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) {
+                runCatching { bridge?.release() }
+                player.volume = targetVolume
+            }
+        }
+    }
+
+    private fun buildUpgradeBridgePlayer(): ExoPlayer = ExoPlayer.Builder(this)
+        .setRenderersFactory(FfmpegFallbackRenderersFactory(this))
+        .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    /* minBufferMs = */ 2_000,
+                    /* maxBufferMs = */ 4_000,
+                    /* bufferForPlaybackMs = */ 100,
+                    /* bufferForPlaybackAfterRebufferMs = */ 100,
+                )
+                .build(),
+        )
+        .build()
+        .apply {
+            playWhenReady = false
+            volume = 0f
+        }
+
     private fun buildAuditionPlayer(meter: BandwidthMeter): ExoPlayer = ExoPlayer.Builder(this)
         .setRenderersFactory(FfmpegFallbackRenderersFactory(this))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
