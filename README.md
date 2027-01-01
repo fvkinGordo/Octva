@@ -19,7 +19,7 @@
 
 <br/>
 
-[**Download**](#download) · [**Highlights**](#highlights) · [**Audio & Playback**](#audio--playback) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
+[**Screenshots**](#screenshots) · [**Download**](#download) · [**Highlights**](#highlights) · [**Audio & Playback**](#audio--playback) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
 
 </div>
 
@@ -27,6 +27,27 @@
 
 > [!IMPORTANT]
 > **Octva** is an independent Android music player forked from [BitChord](https://github.com/TeamBitChord/BitChord) by [Kusha (`kushagrasinghx`)](https://github.com/kushagrasinghx). It is not affiliated with, endorsed by, or connected to YouTube, Google, Tidal, Qobuz, Deezer, or Spotify.
+
+---
+
+<div align="center">
+
+## <a id="screenshots"></a>Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.jpg" width="230" alt="Home & Liquid Glass Dock"/><br/><sub><b>Home & Liquid Glass Dock</b></sub></td>
+    <td align="center"><img src="docs/screenshots/explore.jpg" width="230" alt="Explore"/><br/><sub><b>Explore</b></sub></td>
+    <td align="center"><img src="docs/screenshots/search.jpg" width="230" alt="Morphing Search Dock"/><br/><sub><b>Morphing Search Dock</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/artist.jpg" width="230" alt="Artist Page & Compact Dock"/><br/><sub><b>Artist Page & Compact Dock</b></sub></td>
+    <td align="center"><img src="docs/screenshots/player.jpg" width="230" alt="Now Playing"/><br/><sub><b>Now Playing</b></sub></td>
+    <td align="center"><img src="docs/screenshots/lyrics.jpg" width="230" alt="Synced Lyrics"/><br/><sub><b>Synced Lyrics</b></sub></td>
+  </tr>
+</table>
+
+</div>
 
 ---
 
