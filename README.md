@@ -19,7 +19,7 @@
 
 <br/>
 
-[**Highlights**](#highlights) · [**Audio & Playback**](#audio--playback) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
+[**Download**](#download) · [**Highlights**](#highlights) · [**Audio & Playback**](#audio--playback) · [**Build**](#build) · [**Credits**](#credits) · [**Disclaimer**](#disclaimer)
 
 </div>
 
@@ -40,7 +40,7 @@
 - **Native Paid Streaming Sources** — built-in Kotlin/JVM support for **Tidal** (native MPEG-DASH for Hi-Res FLAC & Dolby Atmos with instant seeking), **Qobuz**, and **Deezer**, alongside YouTube Music and local libraries.
 - **Editorial Replay '26** — Apple Music-inspired Replay page tinted dynamically by your #1 artist, year/month filtering, tap-to-switch hours & minutes, one-tap save-as-playlist, and true edge-to-edge full-screen Stories.
 - **Apple Music-Style Pinned Library** — 3-column mosaic of pinned albums and playlists right at the top of your Library for instant access.
-- **Custom Octva Icon Suite** — monochrome, glass, 8-bit, terminal, CD, cassette (and developer Blueprint) launcher icons crafted in **Samsung One UI**, **Pixel**, and **iOS** shapes.
+- **Custom Octva Icon Suite** — monochrome (light default on prod, dark), indigo, liquid glass, 8-bit, terminal, CD, cassette, and a developer-exclusive **Blueprint** default on `dev`, all crafted in **Samsung One UI**, **Pixel**, and **iOS** shapes.
 
 ---
 
@@ -77,13 +77,35 @@
 
 <div align="center">
 
-## <a id="build"></a>Build from Source
+## <a id="download"></a>Download
 
-```bash
-./gradlew :app:assembleProdDebug -Poctva.bundleWear=false
-```
+Get the latest signed APK from [**GitHub Releases**](https://github.com/fvkinGordo/Octva/releases/latest).
 
 </div>
+
+- **`arm64-v8a`** — recommended for almost all modern Android phones (smaller download).
+- **`universal`** — works on any supported Android 10+ device if you're unsure about your CPU architecture.
+
+---
+
+<div align="center">
+
+## <a id="build"></a>Build from Source
+
+</div>
+
+Requires **JDK 17** and the **Android SDK** (API 36/37).
+
+```bash
+# Prod debug build (installs as com.fvkingordo.octva)
+./gradlew :app:assembleProdDebug -Poctva.bundleWear=false
+
+# Dev build with Blueprint default icon (installs side-by-side as com.fvkingordo.octva.dev)
+./gradlew :app:assembleDevDebug -Poctva.bundleWear=false
+
+# Minified R8 release build (uses keystore.properties if present)
+./gradlew :app:assembleProdRelease
+```
 
 ---
 

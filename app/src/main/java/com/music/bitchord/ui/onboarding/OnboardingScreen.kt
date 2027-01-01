@@ -37,13 +37,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,7 +120,12 @@ fun OnboardingScreen(
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
+    BackHandler(enabled = page > PAGE_NAME) {
+        page = when (page) {
+            PAGE_CONNECT -> PAGE_INFO
+            else -> PAGE_NAME
+        }
+    }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
@@ -116,7 +134,13 @@ fun OnboardingScreen(
 
     // The mesh never settles on one palette: each crossfade is as long as the
     // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
+    val palette = cyclingMeshPalette(
+        when (page) {
+            PAGE_CONNECT -> ConnectPalettes
+            PAGE_INFO -> InfoPalettes
+            else -> WelcomeMeshPalettes
+        },
+    )
 
     Box(
         modifier
@@ -174,11 +198,17 @@ fun OnboardingScreen(
                             if (chosen.isEmpty()) return@next
                             focusManager.clearFocus()
                             onNameChosen(chosen)
+                            page = PAGE_INFO
+                        },
+                    )
+                    PAGE_INFO -> InfoPage(
+                        onBack = { page = PAGE_NAME },
+                        onNext = {
                             if (signedIn) onFinish() else page = PAGE_CONNECT
                         },
                     )
                     else -> ConnectPage(
-                        onBack = { page = PAGE_NAME },
+                        onBack = { page = PAGE_INFO },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
@@ -218,12 +248,27 @@ private fun ColumnScope.NamePage(
         exit = fadeOut() + shrinkVertically(),
     ) {
         Column {
-            Spacer(Modifier.height(56.dp))
-            Image(
-                painter = painterResource(Res.drawable.ic_logo),
-                contentDescription = null,
-                modifier = Modifier.size(width = 46.dp, height = 30.dp),
-            )
+            Spacer(Modifier.height(44.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.ic_logo),
+                    contentDescription = stringResource(R.string.app_name),
+                    modifier = Modifier.size(56.dp),
+                )
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 38.sp,
+                        lineHeight = 40.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-1.2).sp,
+                    ),
+                    color = Color.White,
+                )
+            }
         }
     }
     Spacer(Modifier.height(24.dp))
@@ -258,6 +303,109 @@ private fun ColumnScope.NamePage(
 }
 
 @Composable
+private fun ColumnScope.InfoPage(
+    onBack: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    BackButton(onBack)
+    Spacer(Modifier.height(20.dp))
+    Title(stringResource(R.string.onboarding_info_title))
+    Spacer(Modifier.height(10.dp))
+    Text(
+        text = stringResource(R.string.onboarding_info_subtitle),
+        style = MaterialTheme.typography.bodyLarge,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.72f),
+    )
+    Spacer(Modifier.height(22.dp))
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OnboardingInfoCard(
+            icon = Icons.Rounded.GraphicEq,
+            title = stringResource(R.string.onboarding_info_audio_title),
+            body = stringResource(R.string.onboarding_info_audio_body),
+        )
+        OnboardingInfoCard(
+            icon = Icons.Rounded.Lock,
+            title = stringResource(R.string.onboarding_info_privacy_title),
+            body = stringResource(R.string.onboarding_info_privacy_body),
+        )
+        OnboardingInfoCard(
+            icon = Icons.Rounded.Palette,
+            title = stringResource(R.string.onboarding_info_custom_title),
+            body = stringResource(R.string.onboarding_info_custom_body),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+
+    Spacer(Modifier.height(12.dp))
+    PillButton(
+        label = stringResource(R.string.onboarding_continue),
+        onClick = onNext,
+        primary = true,
+    )
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun OnboardingInfoCard(
+    icon: ImageVector,
+    title: String,
+    body: String,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.11f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.16f), shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                color = Color.White.copy(alpha = 0.72f),
+            )
+        }
+    }
+}
+
+@Composable
 private fun ColumnScope.ConnectPage(
     onBack: () -> Unit,
     onSignIn: () -> Unit,
@@ -267,17 +415,46 @@ private fun ColumnScope.ConnectPage(
     BackButton(onBack)
     Spacer(Modifier.height(20.dp))
     Title(stringResource(R.string.onboarding_connect_title))
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(10.dp))
     Text(
         text = stringResource(R.string.onboarding_connect_body),
         style = MaterialTheme.typography.bodyLarge,
-        fontSize = 17.sp,
-        lineHeight = 23.sp,
-        color = Color.White.copy(alpha = 0.72f),
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        color = Color.White.copy(alpha = 0.74f),
     )
+    Spacer(Modifier.height(20.dp))
 
-    Spacer(Modifier.weight(1f))
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OnboardingBenefitRow(
+            icon = Icons.Rounded.LibraryMusic,
+            title = stringResource(R.string.onboarding_google_benefit_library_title),
+            body = stringResource(R.string.onboarding_google_benefit_library_body),
+        )
+        OnboardingBenefitRow(
+            icon = Icons.Rounded.AutoAwesome,
+            title = stringResource(R.string.onboarding_google_benefit_recs_title),
+            body = stringResource(R.string.onboarding_google_benefit_recs_body),
+        )
+        OnboardingBenefitRow(
+            icon = Icons.Rounded.History,
+            title = stringResource(R.string.onboarding_google_benefit_replay_title),
+            body = stringResource(R.string.onboarding_google_benefit_replay_body),
+        )
+        OnboardingBenefitRow(
+            icon = Icons.Rounded.CloudDone,
+            title = stringResource(R.string.onboarding_google_benefit_backup_title),
+            body = stringResource(R.string.onboarding_google_benefit_backup_body),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
 
+    Spacer(Modifier.height(12.dp))
     PillButton(
         label = stringResource(R.string.onboarding_sign_in_google),
         onClick = onSignIn,
@@ -297,6 +474,51 @@ private fun ColumnScope.ConnectPage(
         primary = false,
     )
     Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun OnboardingBenefitRow(
+    icon: ImageVector,
+    title: String,
+    body: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+                color = Color.White.copy(alpha = 0.70f),
+            )
+        }
+    }
 }
 
 /** Replay's heading, scaled up: the one line each page exists to say. */
@@ -434,10 +656,18 @@ private fun BackButton(onClick: () -> Unit) {
 }
 
 private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_INFO = 1
+private const val PAGE_CONNECT = 2
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
+
+/** Deep indigo/violet palette for the key-info page between welcome and Google sign-in. */
+private val InfoPalettes = listOf(
+    MeshPalette(listOf(Color(0xFF2E348E), Color(0xFF1A5FB4), Color(0xFF5E35B1), Color(0xFF141830))),
+    MeshPalette(listOf(Color(0xFF3949AB), Color(0xFF00838F), Color(0xFF4527A0), Color(0xFF10172A))),
+    MeshPalette(listOf(Color(0xFF1E40AF), Color(0xFF6D28D9), Color(0xFF0E7490), Color(0xFF0F172A))),
+)
 
 /** The account page keeps leaning into YouTube's red while it moves. */
 private val ConnectPalettes = listOf(
